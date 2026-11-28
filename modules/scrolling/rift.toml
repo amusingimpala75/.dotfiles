@@ -6,7 +6,7 @@ animate = false
 default_disable = false
 
 focus_follows_mouse = false
-mouse_follows_focus = true
+mouse_follows_focus = false
 mouse_hides_on_focus = true
 
 # Prevent certain apps from stealing focus/causing workspace switches

@@ -139,19 +139,19 @@
   ("M-l" . downcase-dwim)
   ("M-c" . capitalize-dwim))
 
-(use-package nord-theme
+(use-package doom-themes
   :ensure t
   :config
-  (if (daemonp)
-      (add-hook
-       'after-make-frame-functions
-       (lambda (frame)
-         (with-selected-frame frame
-           (load-theme 'nord t))))
-    (add-hook
-     'after-init-hook
-     (lambda ()
-       (load-theme 'nord t)))))
+  (load-theme 'doom-nord t t)
+  (load-theme 'doom-nord-light t t))
+
+(use-package auto-dark
+  :ensure t
+  :custom
+  (auto-dark-themes '((doom-nord) (doom-nord-light)))
+  (auto-dark-allow-osascript t)
+  :hook
+  (after-init . auto-dark-mode))
 
 (use-package frame
   :preface
