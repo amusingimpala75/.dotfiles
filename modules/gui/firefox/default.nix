@@ -23,6 +23,14 @@
             ".mozilla/firefox";
         enable = true;
         package = pkgs.bleeding.firefox;
+
+        # Force light/dark mode to follow OS,
+        # regardless of the selected theme
+        policies.Preferences."browser.theme.content-theme" = {
+          Value = 2;
+          Status = "locked";
+        };
+
         profiles."default-release" = {
           id = 0;
           name = "default-release";
