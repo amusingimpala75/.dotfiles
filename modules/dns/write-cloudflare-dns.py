@@ -74,20 +74,38 @@ class Record:
             priority=self.priority,
         )
 
+def is_ignored(name: str, roots: tuple[str, ...]) -> bool:
+    """Match DNS names case-insensitively on label boundaries."""
+    name = name.rstrip('.').lower()
+    return any(name == root or name.endswith('.' + root) for root in roots)
+
+
 with open(new_settings_path) as file:
     data: dict[str, any] = json.load(file)
+
+ignored_roots: dict[str, tuple[str, ...]] = {
+    zone: tuple(
+        (zone if name == '@' else f'{name}.{zone}').rstrip('.').lower()
+        for name, types in names.items()
+        if types.get('ignore', False)
+    )
+    for zone, names in data.items()
+}
 
 new_settings: dict[str, tuple[Record, ...]] = {
     zone: tuple(
         Record.from_nix(type, zone, name, record)
         for name, types in names.items()
         for type, records in types.items()
+        if type != 'ignore'
         for record in records
     )
     for zone, names in data.items()
 }
 
 for name, entries in new_settings.items():
+    roots = ignored_roots[name]
+    entries = tuple(record for record in entries if not is_ignored(record.name, roots))
     zones = client.zones.list(name=name)
     if not zones.result:
         print(f'zone {name} could not be found with the API token')
@@ -98,7 +116,8 @@ for name, entries in new_settings.items():
     current_settings: tuple[Record, ...] = tuple([
         Record.from_cf(entry)
         for entry
-        in client.dns.records.list(zone_id=zone.id).result
+        in client.dns.records.list(zone_id=zone.id)
+        if not is_ignored(entry.name, roots)
     ])
 
     current_no_id: set[Record] = set(record.without_id for record in current_settings)

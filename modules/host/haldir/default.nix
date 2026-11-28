@@ -1,4 +1,5 @@
 {
+  inputs,
   self,
   ...
 }:
@@ -6,7 +7,7 @@ let
   baseDomain = "amusingimpala.com";
   headscaleSubdomain = "headscale";
   mdnsSubdomain = "tail";
-  ipv6Addr = "2001:19f0:8000:1df8:5400:07ff:fe19:5588";
+  ipv6Addr = "2001:19f0:8000:1df8:5400:7ff:fe19:5588";
 in
 {
   # Because of limited disk space, you need to make a Vultr vm
@@ -31,6 +32,8 @@ in
       {
         imports = with self.modules.nixos; [
           haldir-disko
+          inputs.headscale.nixosModules.default
+          inputs.sops-nix.nixosModules.sops
           ssh
         ];
 
@@ -40,17 +43,24 @@ in
           # and following prompts / webpage prompts.
           headscale = {
             enable = true;
-            address = "127.0.0.1";
-            port = 8080;
             settings = {
               dns = {
                 base_domain = "${mdnsSubdomain}.${baseDomain}";
+                certificates = {
+                  enabled = true;
+                  zone = "amusingimpala.com";
+                };
+                challenge.provider = {
+                  name = "cloudflare";
+                  api_token = "file:${config.sops.secrets."cloudflare_api_token".path}";
+                };
                 nameservers.global = [
                   "1.1.1.1"
                   "8.8.8.8"
                   "9.9.9.9"
                 ];
               };
+              listen_addr = "127.0.0.1:8080";
               logtail.enabled = false;
               server_url = "https://${domain}";
               unix_socket_permission = "0770";
@@ -63,11 +73,22 @@ in
             enableACME = true;
             locations = {
               "/" = {
-                proxyPass = "http://${config.services.headscale.address}:${toString config.services.headscale.port}";
+                proxyPass = "http://${config.services.headscale.settings.listen_addr}";
                 proxyWebsockets = true;
               };
             };
           };
+        };
+
+        sops = {
+          defaultSopsFile = "${self}/secrets/haldir.yaml";
+          secrets."cloudflare_api_token" = {
+            owner = config.services.headscale.user;
+            group = config.services.headscale.group;
+            mode = "0400";
+            restartUnits = [ "headscale.service" ];
+          };
+          age.sshKeyFile = "/etc/ssh/ssh_host_ed25519_key";
         };
 
         networking = {
@@ -142,12 +163,21 @@ in
       }
     );
 
-  cloudflare-dns.${baseDomain}.${headscaleSubdomain} = {
-    A = map (content: { inherit content; }) [
-      "108.61.194.113"
-    ];
-    AAAA = map (content: { inherit content; }) [
-      ipv6Addr
-    ];
+  cloudflare-dns.${baseDomain} = {
+    # Headscale manages ACME challenge records throughout this subtree.
+    ${mdnsSubdomain}.ignore = true;
+
+    ${headscaleSubdomain} = {
+      A = map (content: { inherit content; }) [
+        "108.61.194.113"
+      ];
+      AAAA = map (content: { inherit content; }) [
+        ipv6Addr
+      ];
+    };
   };
+
+  # I would really like this to follow normal nixpkgs,
+  # but then the go version is wrong smh
+  flake-file.inputs.headscale.url = "github:juanfont/headscale";
 }

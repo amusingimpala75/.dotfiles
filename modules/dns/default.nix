@@ -49,7 +49,14 @@ let
             };
           domainEntry = lib.types.attrsOf (
             lib.types.submodule {
-              options = lib.genAttrs [ "A" "AAAA" "CNAME" "MX" "TXT" ] (
+              options = {
+                ignore = lib.mkOption {
+                  type = lib.types.bool;
+                  default = false;
+                  description = "Leave this name and every descendant unmanaged, including any declared records.";
+                };
+              }
+              // lib.genAttrs [ "A" "AAAA" "CNAME" "MX" "TXT" ] (
                 recordType:
                 lib.mkOption {
                   type = lib.types.listOf (record recordType);
@@ -61,7 +68,7 @@ let
           );
         in
         lib.mkOption {
-          description = "Cloudflare records keyed by zone, relative name (@ for apex), and type. Undeclared records in managed zones are deleted.";
+          description = "Cloudflare records keyed by zone, relative name (@ for apex), and type. Undeclared records are deleted except beneath names marked ignore = true.";
           default = { };
           type = lib.types.attrsOf domainEntry;
         };
