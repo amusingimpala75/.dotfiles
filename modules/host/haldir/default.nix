@@ -7,6 +7,7 @@ let
   baseDomain = "amusingimpala.com";
   headscaleSubdomain = "headscale";
   mdnsSubdomain = "tail";
+  ipv4Addr = "108.61.194.113";
   ipv6Addr = "2001:19f0:8000:1df8:5400:7ff:fe19:5588";
 in
 {
@@ -44,6 +45,23 @@ in
           headscale = {
             enable = true;
             settings = {
+              derp = {
+                # Advertise only Haldir's embedded relay.
+                urls = [ ];
+                paths = [ ];
+                server = {
+                  enabled = true;
+                  region_id = 999;
+                  region_code = "haldir";
+                  region_name = "Haldir";
+                  automatically_add_embedded_derp_region = true;
+                  verify_clients = true;
+                  stun_listen_addr = "0.0.0.0:3478";
+                  private_key_path = "/var/lib/headscale/derp_server_private.key";
+                  ipv4 = ipv4Addr;
+                  ipv6 = ipv6Addr;
+                };
+              };
               dns = {
                 base_domain = "${mdnsSubdomain}.${baseDomain}";
                 certificates = {
@@ -75,6 +93,11 @@ in
               "/" = {
                 proxyPass = "http://${config.services.headscale.settings.listen_addr}";
                 proxyWebsockets = true;
+                extraConfig = ''
+                  proxy_read_timeout 3600s;
+                  proxy_send_timeout 3600s;
+                  proxy_buffering off;
+                '';
               };
             };
           };
@@ -92,10 +115,14 @@ in
         };
 
         networking = {
-          firewall.allowedTCPPorts = [
-            80
-            443
-          ];
+          firewall = {
+            allowedTCPPorts = [
+              80
+              443
+            ];
+            allowedUDPPorts = [ 3478 ];
+          };
+
           interfaces.enp1s0.ipv6.addresses = [
             {
               address = ipv6Addr;
@@ -169,7 +196,7 @@ in
 
     ${headscaleSubdomain} = {
       A = map (content: { inherit content; }) [
-        "108.61.194.113"
+        ipv4Addr
       ];
       AAAA = map (content: { inherit content; }) [
         ipv6Addr
