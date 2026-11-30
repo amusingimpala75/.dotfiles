@@ -16,17 +16,6 @@
         session = "custom";
       };
 
-      nixpkgs.overlays = [
-        (final: prev: {
-          weaselway-scripts = prev.weaselway-scripts.overrideAttrs (old: {
-            buildCommand = old.buildCommand + ''
-              wrapProgram $out/bin/ww-start-viewer --add-flags '/sec:tls'
-            '';
-            nativeBuildInputs = [ final.makeWrapper ];
-          });
-        })
-      ];
-
       environment.systemPackages = [
         (pkgs.writeShellApplication {
           name = "custom-weaselway-session";
