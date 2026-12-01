@@ -395,7 +395,8 @@
   (dired-hide-details-preserved-columns '(1 3 5 6 7 8))
   (dired-listing-switches "-alXh --group-directories-first")
   :hook
-  (dired-mode . dired-hide-details-mode))
+  (dired-mode . dired-hide-details-mode)
+  (dired-mode . dired-omit-mode))
 
 ;; Nicer looking org mode editing (centered column)
 (use-package writeroom-mode
