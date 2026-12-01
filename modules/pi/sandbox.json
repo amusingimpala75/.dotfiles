@@ -12,7 +12,8 @@
     "allowWrite": [
       ".",
       "/tmp",
-      "~/.cache/nix"
+      "~/.cache/nix",
+      "~/.cargo"
     ]
   },
   "network": {
