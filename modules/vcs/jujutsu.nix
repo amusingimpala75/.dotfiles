@@ -64,13 +64,13 @@
           ];
           revsets = {
             bookmark-advance-to = "@-";
+            git-sign-on-push = "~signed() & mine()";
           };
           signing = {
             backend = "ssh";
             key = "~/.ssh/id_ed25519.pub";
             behavior = "drop";
           };
-          git.sign-on-push = true;
           templates = {
             git_push_bookmark = ''"amusingimpala/" ++ description.first_line().lower().replace(regex:"[^a-z0-9]", "-").trim() ++ "-" ++ change_id.short()'';
           };
