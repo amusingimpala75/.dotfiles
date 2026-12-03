@@ -48,4 +48,9 @@ in
         inherit overlays system;
       };
     };
+
+  flake-file.inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-26.11";
+    nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+  };
 }

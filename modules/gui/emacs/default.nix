@@ -57,4 +57,10 @@
 
       nixpkgs.allowUnfreeList = [ "copilot-language-server" ];
     };
+
+  flake-file.inputs.emacs-overlay = {
+    url = "github:nix-community/emacs-overlay";
+    inputs.nixpkgs.follows = "nixpkgs";
+    inputs.nixpkgs-stable.follows = "";
+  };
 }
