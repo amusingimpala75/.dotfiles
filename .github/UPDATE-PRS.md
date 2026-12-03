@@ -20,7 +20,7 @@ runs, even when the check workflow has PR triggers.
 5. In this repository's **Settings → Secrets and variables → Actions**, add:
    - `FLAKE_UPDATE_APP_ID`: the App ID, not its client or installation ID.
    - `FLAKE_UPDATE_APP_PRIVATE_KEY`: the complete downloaded PEM private key.
-6. Merge the workflows, then manually run **Flake bleeding update** or
+6. Merge the workflows, then manually run **Flake unstable update** or
    **Flake update**. Check that it opens a PR and that **Flake Check** runs
    automatically. Dispatching from a non-default branch is not supported:
    generation always uses current `master`.
@@ -47,8 +47,8 @@ There is no automatic merge.
 
 | Track | Schedule (America/New_York) | Inputs |
 | --- | --- | --- |
-| Bleeding | Daily, 04:00 | `nixpkgs-bleeding`, `nix-index-database` |
-| Full | Monthly, day 5, 05:00 | All flake inputs, including bleeding inputs |
+| Unstable | Daily, 04:00 | `nixpkgs-unstable`, `nix-index-database` |
+| Full | Monthly, day 5, 05:00 | All flake inputs, including unstable inputs |
 
 Each schedule or manual run can open one PR or update the track's existing open
 PR. A push to `master` refreshes existing bot-managed PRs only; it does not create
@@ -57,7 +57,7 @@ PRs or reopen closed ones. Every refresh starts from current `master` and reruns
 scheduled runs. Only `flake.lock` is committed.
 
 If regeneration produces no difference from `master`, a bot-managed PR is closed
-and its branch deleted. Merging the full update can therefore make the bleeding
+and its branch deleted. Merging the full update can therefore make the unstable
 PR disappear. Closing a PR yourself leaves it closed; the next scheduled/manual
 run may open a new PR on a fresh branch.
 
@@ -109,7 +109,7 @@ the marker unless you have verified the branch contents yourself.
 
 - `workflows/update.yml`: full-update triggers; remove this file when retiring
   automatic full updates. Local `just update` remains available.
-- `workflows/update-bleeding.yml`: bleeding-update triggers.
+- `workflows/update-unstable.yml`: unstable-update triggers.
 - `workflows/update-pr.yml`: shared job and App authentication.
 - `scripts/update-pr.py`: PR lifecycle and ownership safeguards.
 

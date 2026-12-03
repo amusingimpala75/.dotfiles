@@ -304,9 +304,6 @@
   :ensure t
   :mode ("\\.fnl\\'" . fennel-mode))
 
-(use-package just-ts-mode
-  :ensure t)
-
 (use-package elisp-mode
   :custom
   ;; Semantic fonitifcation is nice

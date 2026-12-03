@@ -5,8 +5,8 @@
   ...
 }:
 let
-  bleeding = final: _: {
-    bleeding = import inputs.nixpkgs-bleeding {
+  unstable = final: _: {
+    unstable = import inputs.nixpkgs-unstable {
       inherit (final.stdenv.hostPlatform) system;
     };
   };
@@ -14,7 +14,7 @@ let
   overlays = [
     self.overlays.preface
 
-    bleeding
+    unstable
 
     inputs.emacs-overlay.overlays.default
     self.overlays.emacs-packages

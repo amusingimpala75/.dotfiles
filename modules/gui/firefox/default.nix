@@ -22,7 +22,7 @@
           else
             ".mozilla/firefox";
         enable = true;
-        package = pkgs.bleeding.firefox;
+        package = pkgs.firefox;
 
         # Force light/dark mode to follow OS,
         # regardless of the selected theme

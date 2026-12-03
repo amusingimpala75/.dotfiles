@@ -10,7 +10,7 @@ import uuid
 
 TRACKS = {
     "full": ([], "flake: update inputs"),
-    "bleeding": (["nixpkgs-bleeding", "nix-index-database"], "flake: update bleeding inputs"),
+    "unstable": (["nixpkgs-unstable", "nix-index-database"], "flake: update unstable inputs"),
 }
 STATE = re.compile(r"<!-- flake-update-state: (\{[^\n]*\}) -->")
 
@@ -92,7 +92,7 @@ def current_pr(repo, number, track, expected):
 def main():
     track = os.environ["UPDATE_TRACK"]
     if track not in TRACKS:
-        raise ValueError(f"Unknown update track: {track!r}; expected full or bleeding")
+        raise ValueError(f"Unknown update track: {track!r}; expected full or unstable")
     inputs, title = TRACKS[track]
     repo = os.environ["GITHUB_REPOSITORY"]
     refresh_only = os.environ.get("REFRESH_ONLY", "false") == "true"

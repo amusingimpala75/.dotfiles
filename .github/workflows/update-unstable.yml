@@ -1,4 +1,4 @@
-name: Flake bleeding update
+name: Flake unstable update
 
 'on':
   workflow_dispatch: { }
@@ -15,7 +15,7 @@ jobs:
   update:
     uses: ./.github/workflows/update-pr.yml
     with:
-      track: bleeding
+      track: unstable
       refresh-only: ${{ github.event_name == 'push' }}
     secrets:
       app-id: ${{ secrets.FLAKE_UPDATE_APP_ID }}

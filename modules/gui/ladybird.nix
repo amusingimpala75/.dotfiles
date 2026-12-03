@@ -5,6 +5,6 @@
       ...
     }:
     {
-      home.packages = [ pkgs.bleeding.ladybird ];
+      home.packages = [ pkgs.unstable.ladybird ];
     };
 }
