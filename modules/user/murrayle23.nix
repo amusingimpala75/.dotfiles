@@ -28,6 +28,7 @@
         iets
         ng-nix
         pi
+        rex-server
         ssh
         vcs
         wsl
