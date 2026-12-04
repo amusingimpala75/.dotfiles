@@ -17,16 +17,16 @@
                                         :padding_left defaults.bar-padding}})]
   (doto time-item
     (: :subscribe :routine
-       (lambda []
+       (λ []
          (time-item:set {:label {:string (os.date "%H:%M:%S")}})))
     (: :subscribe :mouse.entered
-       (lambda []
+       (λ []
          (set-popup time-item true)))
     (: :subscribe :mouse.exited
-       (lambda []
+       (λ []
          (set-popup time-item false)))
     (: :subscribe :mouse.exited.global
-       (lambda []
+       (λ []
          (set-popup time-item false))))
 
   (fn date-update []
@@ -36,7 +36,7 @@
     (: :subscribe :routine date-update)
     (: :subscribe :forced date-update)
     (: :subscribe :mouse.clicked
-       (lambda []
+       (λ []
          (set-popup time-item false)
          (sbar.exec "open -a \"Calendar\""))))
   time-item)

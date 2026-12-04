@@ -29,7 +29,7 @@
         (let [is-focused (= i (tonumber env.DATA.workspace_id.idx))
               bg (if is-focused foreground background)
               fg (if is-focused background foreground)
-              animate (lambda []
+              animate (λ []
                         (sbar.set space.name
                                   {:background {:color bg}
                                    :icon {:color fg}

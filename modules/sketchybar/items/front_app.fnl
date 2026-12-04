@@ -11,6 +11,6 @@
                            :label {:width (* char-width nchars)
                                    :max_chars nchars}})]
   (front-app:subscribe :front_app_switched
-                       (lambda [env]
+                       (λ [env]
                          (front-app:set {:label {:string env.INFO}})))
   front-app)
