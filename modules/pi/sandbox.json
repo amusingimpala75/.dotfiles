@@ -31,7 +31,8 @@
 
       "crates.io",
       "*.crates.io",
-      "release-assets.githubusercontent.com"
+      "release-assets.githubusercontent.com",
+      "gitlab.com"
     ]
   }
 }

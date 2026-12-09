@@ -7,12 +7,10 @@ workflows:
         - 'actions/cache@v4.3.0'
         - 'actions/checkout@v6.1.0'
         - 'determinatesystems/nix-installer-action@v22'
-    '.github/workflows/update-pr.yml':
+    '.github/workflows/update.yml':
         - 'actions/checkout@v6.1.0'
         - 'actions/create-github-app-token@v2.2.2'
         - 'determinatesystems/nix-installer-action@v22'
-    '.github/workflows/update-unstable.yml': []
-    '.github/workflows/update.yml': []
 dependencies:
     'actions/cache@v4.3.0':
         ref: 'v4.3.0'

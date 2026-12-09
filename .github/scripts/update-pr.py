@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
-"""Regenerate one update track. GitHub CLI, Git, and Nix are the only dependencies."""
+"""Regenerate the all-input update PR, preserving user ownership."""
 
 import json
 import os
+from pathlib import Path
 import re
 import subprocess
 import uuid
 
 
-TRACKS = {
-    "full": ([], "flake: update inputs"),
-    "unstable": (["nixpkgs-unstable", "nix-index-database"], "flake: update unstable inputs"),
-}
+# Keep the old full-track identity so existing full PRs remain managed.
+TRACK = "full"
+TITLE = "flake: update inputs"
+SUMMARY = re.compile(r"<!-- flake-update-summary:start -->.*?<!-- flake-update-summary:end -->", re.S)
 STATE = re.compile(r"<!-- flake-update-state: (\{[^\n]*\}) -->")
 
 
@@ -89,11 +90,93 @@ def current_pr(repo, number, track, expected):
     return pr
 
 
+def inventory():
+    expression = Path(__file__).with_name("package-inventory.nix").read_text()
+    # Include the dirty lockfile but exclude ambient untracked files. Actions
+    # checks out shallow clones, so explicitly allow those without fetching history.
+    return json.loads(run(
+        "nix", "eval", "--json", "--impure", "--expr",
+        f"let flake = builtins.getFlake {json.dumps('git+file:' + os.getcwd() + '?shallow=1')}; "
+        f"in ({expression}) {{ inherit flake; }}",
+    ))
+
+
+def cell(value):
+    return str(value).replace("&", "&amp;").replace("<", "&lt;").replace(
+        ">", "&gt;"
+    ).replace("|", "&#124;").replace("\n", " ").replace("\r", " ")
+
+
+def table(rows, headings):
+    return "\n".join(
+        ["| " + " | ".join(headings) + " |", "| " + " | ".join(["---"] * len(headings)) + " |"]
+        + ["| " + " | ".join(cell(v) for v in row) + " |" for row in rows]
+    )
+
+
+def input_versions(lock):
+    # Include transitive lock nodes, not just root inputs.
+    return {
+        name: json.dumps(node["locked"], sort_keys=True)
+        for name, node in lock["nodes"].items() if "locked" in node
+    }
+
+
+def input_label(value):
+    if value is None:
+        return "—"
+    locked = json.loads(value)
+    return locked.get("rev") or locked.get("url") or locked.get("narHash") or value
+
+
+def changes(before, after):
+    return [(name, before.get(name), after.get(name))
+            for name in sorted(before.keys() | after.keys())
+            if before.get(name) != after.get(name)]
+
+
+def versions(entries):
+    result = {}
+    for entry in entries:
+        result.setdefault(entry["name"], set()).add(entry["version"] or "unknown")
+    return {name: ", ".join(sorted(values)) for name, values in result.items()}
+
+
+def summary(old_lock, new_lock, before, after):
+    inputs = changes(input_versions(old_lock), input_versions(new_lock))
+    lines = ["<!-- flake-update-summary:start -->", "## Updated flake inputs", table(
+        [(name, input_label(old), input_label(new)) for name, old, new in inputs],
+        ["Input (lock node)", "Before", "After"],
+    ), "", "## Package version changes",
+        "Direct installed packages and package options of enabled programs/services; no dependency closures.",
+        "Versions unchanged by a rebuild are omitted. — means added or removed."]
+    for name in sorted(before.keys() | after.keys()):
+        rows = changes(versions(before.get(name, [])), versions(after.get(name, [])))
+        if rows:
+            lines += ["", f"### {cell(name)}", table(
+                [(package, old or "—", new or "—") for package, old, new in rows],
+                ["Package", "Before", "After"],
+            )]
+    if not any(changes(versions(before.get(n, [])), versions(after.get(n, [])))
+               for n in before.keys() | after.keys()):
+        lines += ["", "No direct package version changes."]
+    lines += ["<!-- flake-update-summary:end -->"]
+    result = "\n".join(lines)
+    # Never silently truncate the promised inventory or exceed GitHub's body limit.
+    if len(result.encode("utf-8")) > 60000:
+        raise RuntimeError("Update summary exceeds the PR body budget")
+    return result
+
+
+def with_summary(body, report):
+    if SUMMARY.search(body):
+        return SUMMARY.sub(lambda _: report, body)
+    return body.rstrip() + "\n\n" + report
+
+
 def main():
-    track = os.environ["UPDATE_TRACK"]
-    if track not in TRACKS:
-        raise ValueError(f"Unknown update track: {track!r}; expected full or unstable")
-    inputs, title = TRACKS[track]
+    track = TRACK
+    title = TITLE
     repo = os.environ["GITHUB_REPOSITORY"]
     refresh_only = os.environ.get("REFRESH_ONLY", "false") == "true"
     prefix = f"automation/flake-{track}/"
@@ -124,7 +207,10 @@ def main():
     # Never check out or execute code from the PR branch, including user edits.
     run("git", "fetch", "origin", "+refs/heads/master:refs/remotes/origin/master")
     run("git", "checkout", "--detach", "origin/master")
-    run("nix", "flake", "update", *inputs)
+    old_lock = json.loads(Path("flake.lock").read_text())
+    # Inventory failure, like update failure, leaves the published PR untouched.
+    before = inventory()
+    run("nix", "flake", "update")
     diff = run("git", "diff", "--name-only", "HEAD")
     if any(path != "flake.lock" for path in diff.splitlines()):
         raise RuntimeError("Update changed files other than flake.lock")
@@ -143,6 +229,7 @@ def main():
             print("No changes; nothing to propose.")
         return
 
+    report = summary(old_lock, json.loads(Path("flake.lock").read_text()), before, inventory())
     run("git", "add", "--", "flake.lock")
     tree = run("git", "write-tree")
     if pr:
@@ -157,6 +244,11 @@ def main():
             and run("git", "rev-parse", f"{expected}^")
             == run("git", "rev-parse", "origin/master")
         ):
+            live = current_pr(repo, pr["number"], track, expected)
+            if live:
+                body = with_summary(live.get("body") or "", report)
+                if body != live.get("body"):
+                    api(repo, f"pulls/{pr['number']}", "PATCH", {"body": body})
             print("Existing proposal already has the regenerated contents and base.")
             return
 
@@ -189,11 +281,11 @@ def main():
         ):
             relinquish(repo, live, track)
             return
-        body = STATE.sub(lambda _: marker(track, revision), live.get("body") or "")
+        body = with_summary(STATE.sub(lambda _: marker(track, revision), live.get("body") or ""), report)
         api(repo, f"pulls/{pr['number']}", "PATCH", {"body": body})
         print(f"Refreshed PR #{pr['number']}.")
     else:
-        body = "Autogenerated input update.\n\n" + marker(track, revision)
+        body = with_summary("Autogenerated input update.\n\n" + marker(track, revision), report)
         created = api(repo, "pulls", "POST", {
             "title": title, "head": branch, "base": "master", "body": body,
         })

@@ -20,12 +20,11 @@ runs, even when the check workflow has PR triggers.
 5. In this repository's **Settings → Secrets and variables → Actions**, add:
    - `FLAKE_UPDATE_APP_ID`: the App ID, not its client or installation ID.
    - `FLAKE_UPDATE_APP_PRIVATE_KEY`: the complete downloaded PEM private key.
-6. Merge the workflows, then manually run **Flake unstable update** or
-   **Flake update**. Check that it opens a PR and that **Flake Check** runs
+6. Merge the workflow, then manually run **Flake update**. Check that it opens a PR and that **Flake Check** runs
    automatically. Dispatching from a non-default branch is not supported:
    generation always uses current `master`.
 
-The workflows request short-lived installation tokens scoped to this repository.
+The workflow requests short-lived installation tokens scoped to this repository.
 The token action revokes its token at the end of the job. No personal access
 token is needed. The App cannot administer the repository, but contents write
 access can change repository code: protect its private key accordingly. Rotate
@@ -34,7 +33,7 @@ No branch-protection bypass is needed or recommended.
 
 Ensure repository/organization policy allows this App and GitHub Actions.
 Protect `master` with a branch ruleset requiring pull requests and the **CI passed**
-status check (source: GitHub Actions). This gate requires the updater tests, both
+status check (source: GitHub Actions). This gate requires both
 flake checks, matrix discovery, and all package builds to succeed; failed,
 cancelled, or skipped prerequisites fail the gate. Run CI once if the check is
 not yet available in the ruleset picker. Individual matrix checks need not be
@@ -45,20 +44,31 @@ There is no automatic merge.
 
 ## Behavior
 
-| Track | Schedule (America/New_York) | Inputs |
-| --- | --- | --- |
-| Unstable | Daily, 04:00 | `nixpkgs-unstable`, `nix-index-database` |
-| Full | Monthly, day 5, 05:00 | All flake inputs, including unstable inputs |
+One updater runs daily at **04:00 America/New_York** (EST in winter, EDT in
+summer) and updates **all flake inputs**. GitHub schedules are best-effort and
+may start late, especially on the hour; this is not a guaranteed execution time.
+The timezone is explicit rather than relying on GitHub's default UTC.
 
-Each schedule or manual run can open one PR or update the track's existing open
-PR. A push to `master` refreshes existing bot-managed PRs only; it does not create
+Each schedule or manual run can open one PR or update the existing open PR. A push to `master` refreshes existing bot-managed PRs only; it does not create
 PRs or reopen closed ones. Every refresh starts from current `master` and reruns
-`nix flake update` for that track, so it can pick up upstream changes between
-scheduled runs. Only `flake.lock` is committed.
+`nix flake update`, so it can pick up upstream changes between scheduled runs.
+Only `flake.lock` is committed.
+
+The PR description lists changed flake lock nodes (including transitive inputs)
+and package versions before/after, grouped by NixOS, Darwin, and Home Manager
+configuration, including embedded Home Manager users. The inventory evaluates
+`environment.systemPackages`, `home.packages`, and package-typed options under
+enabled `programs`/`services`. It does not build systems or enumerate dependency
+closures. Nested program/service submodules (such as browser profiles and their
+extensions) are included. Packages buried in custom scripts or opaque wrappers
+are not generally discoverable; only their exposed package options/installed
+packages are reported. Rebuilds without version changes are omitted. Added and
+removed packages are included. The generated section is refreshed while preserving
+user text elsewhere in the description. Inventory evaluation failure leaves the
+existing proposal unchanged, like any other generation failure.
 
 If regeneration produces no difference from `master`, a bot-managed PR is closed
-and its branch deleted. Merging the full update can therefore make the unstable
-PR disappear. Closing a PR yourself leaves it closed; the next scheduled/manual
+and its branch deleted. Closing a PR yourself leaves it closed; the next scheduled/manual
 run may open a new PR on a fresh branch.
 
 Checks live in `flake-check.yml` and run on PRs targeting `master`, pushes to
@@ -77,20 +87,20 @@ detect a temporary change reverted before any updater run observes it.
 The bot makes that one ownership-marker update, then leaves the user-managed PR
 alone on all schedules, manual runs, and master pushes. Normal PR checks still
 run. It will not close an empty user-managed PR, overwrite its branch, or open a
-competing PR for that track. Do not edit/remove the hidden marker; missing or
+competing PR. Do not edit/remove the hidden marker; missing or
 invalid state conservatively pauses automation.
 
-Close or merge a user-managed PR to free the track. The next scheduled/manual run
+Close or merge a user-managed PR to free the updater. The next scheduled/manual run
 uses a unique new branch and preserves the old branch. Repository-wide settings
 such as **Automatically delete head branches** are independent of this bot; turn
 that setting off if you want GitHub itself to preserve merged manual branches.
 
 ### Failure and concurrency
 
-Runs are serialized per track. They read current master rather than the event's
-potentially stale revision. GitHub concurrency keeps only one pending run per
-track, so newer events can supersede pending ones. If a scheduled creation is
-superseded by a refresh-only run with no open PR, manually dispatch the track or
+Runs are serialized. They read current master rather than the event's
+potentially stale revision. GitHub concurrency keeps only one pending run,
+so newer events can supersede pending ones. If a scheduled creation is
+superseded by a refresh-only run with no open PR, manually dispatch the workflow or
 wait for its next schedule.
 
 Generation failure leaves the existing branch and PR unchanged. Ownership is
@@ -100,25 +110,46 @@ bot pauses or its leased push fails instead of overwriting their work.
 
 The Git push and PR metadata update are separate API operations. If a run fails
 after pushing but before recording the new revision, subsequent runs stop
-conservatively. Close that PR and manually dispatch the track to start fresh.
+conservatively. Close that PR and manually dispatch the workflow to start fresh.
 A failure between initial branch creation and PR creation can leave an orphaned
 bot branch; inspect and delete it manually. Do not repair ownership by changing
 the marker unless you have verified the branch contents yourself.
 
 ## Maintenance
 
-- `workflows/update.yml`: full-update triggers; remove this file when retiring
-  automatic full updates. Local `just update` remains available.
-- `workflows/update-unstable.yml`: unstable-update triggers.
-- `workflows/update-pr.yml`: shared job and App authentication.
-- `scripts/update-pr.py`: PR lifecycle and ownership safeguards.
+- `workflows/update.yml`: daily/manual/master triggers, job, and App authentication.
+- `scripts/update-pr.py`: PR lifecycle, ownership safeguards, and change reports.
+- `scripts/package-inventory.nix`: direct package metadata for each configuration.
 
-Local validation (no GitHub credentials or Nix evaluation needed):
+### Migration from two tracks
+
+The updater retains the former `full` branch/ownership identity and concurrency
+group, so existing full-update PRs are refreshed normally. The unstable-only
+workflow is retired. Any existing unstable-only PR is deliberately left untouched;
+close it manually after merging this change. Its branch is not deleted by this
+migration.
+
+Local validation (no GitHub credentials needed):
 
 ```sh
 actionlint
-python3 -m unittest discover -s .github/scripts -p 'test_*.py'
+python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
 ```
 
-The tests use temporary real Git repositories and mock GitHub/Nix. They do not
-modify this checkout's lockfile, contact GitHub, or exercise live App credentials.
+The Nix inventory fixture evaluates synthetic configurations without building:
+
+```sh
+nix eval --impure --json --expr '
+  let flake = builtins.getFlake ("git+file:" + toString ./. + "?shallow=1");
+  in import ./.github/scripts/test-package-inventory.nix {
+    inherit (flake.inputs.nixpkgs) lib;
+  }'
+```
+
+These updater regression tests are run locally, not by the flake-check workflow.
+
+The Python tests mock GitHub and update generation. When Nix and Git are
+available, a regression test also evaluates a tiny input-free flake in a temporary
+shallow clone, checking that dirty tracked files are included and untracked files
+are excluded. The tests do not modify this checkout's lockfile, contact GitHub,
+or exercise live App credentials.

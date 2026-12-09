@@ -5,18 +5,44 @@ name: Flake update
   push:
     branches: [master]
   schedule:
-    - cron: "0 5 5 * *"
+    - cron: "0 4 * * *"
       timezone: "America/New_York"
 
 permissions:
   contents: read
 
+# Serialize every update without cancelling a running regeneration.
+# Keep the former full-track group during migration.
+concurrency:
+  group: flake-update-full
+  cancel-in-progress: false
+
 jobs:
   update:
-    uses: ./.github/workflows/update-pr.yml
-    with:
-      track: full
-      refresh-only: ${{ github.event_name == 'push' }}
-    secrets:
-      app-id: ${{ secrets.FLAKE_UPDATE_APP_ID }}
-      app-private-key: ${{ secrets.FLAKE_UPDATE_APP_PRIVATE_KEY }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+    - uses: actions/create-github-app-token@v2.2.2
+      id: app
+      with:
+        app-id: ${{ secrets.FLAKE_UPDATE_APP_ID }}
+        private-key: ${{ secrets.FLAKE_UPDATE_APP_PRIVATE_KEY }}
+        owner: ${{ github.repository_owner }}
+        repositories: ${{ github.event.repository.name }}
+        permission-contents: write
+        permission-pull-requests: write
+
+    - uses: actions/checkout@v6.1.0
+      with:
+        ref: master
+        token: ${{ steps.app.outputs.token }}
+
+    - uses: DeterminateSystems/nix-installer-action@v22
+      with:
+        extra-conf: experimental-features = flakes nix-command pipe-operators
+
+    - name: Maintain update PR
+      env:
+        GH_TOKEN: ${{ steps.app.outputs.token }}
+        REFRESH_ONLY: ${{ github.event_name == 'push' }}
+      run: python3 .github/scripts/update-pr.py
