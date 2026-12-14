@@ -16,6 +16,7 @@
 
   flake.homeConfigurations = self.lib.mkHome "x86_64-linux" "murrayle23" (
     {
+      lib,
       pkgs,
       ...
     }:
@@ -41,6 +42,8 @@
 
       programs.noctalia.enable = true;
       programs.noctalia.package = pkgs.custom-noctalia;
+
+      programs.zsh.syntaxHighlighting.enable = lib.mkForce false;
 
       home.packages = with pkgs; [
         custom-foot
