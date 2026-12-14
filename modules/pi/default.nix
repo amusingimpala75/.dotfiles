@@ -49,13 +49,10 @@
         };
       };
 
-      sops.secrets."deepseek_api_key" = { };
-
       home = {
         sessionVariables = {
           PI_AGENT_DIR = "${config.home.homeDirectory}/${config-dir}/sessions"; # Stupid ccusage
           PI_OFFLINE = 1;
-          DEEPSEEK_API_KEY = "$(cat ${config.sops.secrets.deepseek_api_key.path})";
         };
 
         packages =
