@@ -21,6 +21,7 @@
         enable = true;
         context = ./global-agents.md;
         configDir = "${config.home.homeDirectory}/${config-dir}";
+        models.providers.openrouter.apiKey = "!cat ${config.sops.secrets.openrouter_api_key.path}";
         package = pkgs.unstable.pi-coding-agent;
         settings = {
           defaultModel = "gpt-6.1-sol";
@@ -48,6 +49,8 @@
           tuiMode = "regular";
         };
       };
+
+      sops.secrets.openrouter_api_key = { };
 
       home = {
         sessionVariables = {
