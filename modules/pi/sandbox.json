@@ -7,7 +7,8 @@
       "~/.local",
       "~/Library",
       "~/.dotfiles/modules/pi/skills",
-      "~/.nix-defexpr"
+      "~/.nix-defexpr",
+      "~/.agents/skills"
     ],
     "allowWrite": [
       ".",

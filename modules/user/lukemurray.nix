@@ -82,6 +82,7 @@
         minecraft
         ng-nix
         pi
+        rex-server
         scrolling
         ssh
         vcs
