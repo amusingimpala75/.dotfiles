@@ -4,7 +4,7 @@
   ...
 }:
 {
-  flake.homeManagerModules.breaktime =
+  flake.homeModules.breaktime =
     {
       config,
       lib,
@@ -44,7 +44,7 @@
     };
 
   flake.modules.homeManager.breaktime = {
-    imports = [ self.homeManagerModules.breaktime ];
+    imports = [ self.homeModules.breaktime ];
     services.breaktime.enable = true;
     # settings TODO once proper theming support is actually working
   };

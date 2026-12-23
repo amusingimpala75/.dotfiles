@@ -1,8 +1,44 @@
 {
   inputs,
+  self,
   ...
 }:
 {
+  flake.homeModules.rex-nix =
+    {
+      config,
+      lib,
+      ...
+    }:
+    {
+      options.programs.rex.extensions = lib.mkOption {
+        default = [ ];
+        type = lib.types.listOf (
+          lib.types.submodule {
+            options = {
+              package = lib.mkOption {
+                type = lib.types.path;
+                description = "Lua entry-point file returning a module with a setup function.";
+              };
+              setup = lib.mkOption {
+                default = { };
+                type = lib.types.attrsOf lib.types.str;
+              };
+            };
+          }
+        );
+      };
+
+      config.programs.rex.config = lib.mkBefore (
+        lib.concatMapStringsSep "\n" (
+          ext:
+          ''dofile("${ext.package}").setup{${
+            lib.concatMapAttrsStringSep "\n" (k: v: "${k} = ${toString v},") ext.setup
+          }}''
+        ) config.programs.rex.extensions
+      );
+    };
+
   flake.modules.homeManager.rex-server =
     {
       lib,
@@ -11,7 +47,10 @@
       ...
     }:
     {
-      imports = [ inputs.rex.homeManagerModules.default ];
+      imports = [
+        inputs.rex.homeManagerModules.default
+        self.homeModules.rex-nix
+      ];
 
       programs.rex = {
         enable = true;
@@ -36,8 +75,14 @@
       };
     };
 
-  flake-file.inputs.rex = {
-    url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
-    inputs.nixpkgs.follows = "nixpkgs";
+  flake-file.inputs = {
+    leaf = {
+      url = "github:DeepanshuMishraa/leaf";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    rex = {
+      url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 }
