@@ -46,14 +46,28 @@
       osConfig,
       ...
     }:
+    let
+      leaf = inputs.leaf.packages.${pkgs.stdenv.hostPlatform.system}.default;
+    in
     {
       imports = [
         inputs.rex.homeManagerModules.default
         self.homeModules.rex-nix
       ];
 
+      home.packages = [ leaf ];
+
       programs.rex = {
         enable = true;
+        extensions = [
+          {
+            package = "${inputs.leaf}/lua/leaf/init.lua";
+            setup = {
+              bin = builtins.toJSON (lib.getExe leaf);
+              path = ''(os.getenv("PATH") or "")'';
+            };
+          }
+        ];
         package = inputs.rex.packages.${pkgs.stdenv.hostPlatform.system}.rex.overrideAttrs (old: {
           nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ pkgs.installShellFiles ];
           postInstall = (old.postInstall or "") + ''
