@@ -54,8 +54,10 @@ PRs or reopen closed ones. Every refresh starts from current `master` and reruns
 `nix flake update`, so it can pick up upstream changes between scheduled runs.
 Only `flake.lock` is committed.
 
-The PR description lists changed flake lock nodes (including transitive inputs)
-and package changes before/after, grouped by NixOS, Darwin, and Home Manager
+The PR description lists changed top-level flake inputs using their declared
+names from `flake.nix` (resolved through the lockfile's root input mapping,
+including `follows` aliases). Transitive-only inputs and internal lock node IDs
+such as `nixpkgs_4` are omitted. It also lists package changes before/after, grouped by NixOS, Darwin, and Home Manager
 configuration (including embedded Home Manager users), plus vendored flake
 `packages` grouped by platform, whether installed or not. Vendored outputs use
 the same unfree-enabled evaluation as package-build CI and omit unsupported

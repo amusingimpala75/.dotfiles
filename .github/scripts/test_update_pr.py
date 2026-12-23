@@ -13,7 +13,7 @@ spec.loader.exec_module(updater)
 
 
 def lock(rev):
-    return {"nodes": {"root": {"inputs": {"nixpkgs": "nixpkgs"}},
+    return {"root": "root", "nodes": {"root": {"inputs": {"nixpkgs": "nixpkgs"}},
                       "nixpkgs": {"locked": {"rev": rev}}}}
 
 
@@ -59,6 +59,52 @@ class Inventory(unittest.TestCase):
                     "{ flake, ... }: { inherit (flake) value ambient; }"
                 )
                 self.assertEqual(updater.inventory(), {"value": "dirty", "ambient": False})
+
+
+class InputVersions(unittest.TestCase):
+    def test_declared_names_only_and_node_renumbering(self):
+        def fixture(node_id, transitive_rev):
+            return {"root": "project", "nodes": {
+                "project": {"inputs": {"nixpkgs-stable": node_id}},
+                node_id: {"locked": {"rev": "stable"}, "inputs": {"dep": "dep"}},
+                "dep": {"locked": {"rev": transitive_rev}},
+            }}
+        old = updater.input_versions(fixture("nixpkgs_4", "old"))
+        new = updater.input_versions(fixture("nixpkgs_5", "new"))
+        self.assertEqual(old, {"nixpkgs-stable": json.dumps({"rev": "stable"})})
+        self.assertEqual(updater.changes(old, new), [])
+
+    def test_follows_aliases_nested_paths_and_root(self):
+        fixture = {"root": "root", "nodes": {
+            "root": {"inputs": {
+                "upstream": "upstream", "alias": ["upstream"],
+                "nested": ["alias", "dep"], "self": [],
+            }},
+            "upstream": {"locked": {"rev": "one"}, "inputs": {"dep": "dep_2"}},
+            "dep_2": {"locked": {"rev": "two"}},
+        }}
+        self.assertEqual(updater.input_versions(fixture), {
+            "upstream": json.dumps({"rev": "one"}),
+            "alias": json.dumps({"rev": "one"}),
+            "nested": json.dumps({"rev": "two"}),
+        })
+
+    def test_cyclic_follows_fails(self):
+        with self.assertRaisesRegex(ValueError, "Cyclic"):
+            updater.input_versions({"root": "root", "nodes": {
+                "root": {"inputs": {"a": ["b"], "b": ["a"]}},
+            }})
+
+    def test_inputs_added_and_removed(self):
+        old = lock("old")
+        new = {"root": "root", "nodes": {
+            "root": {"inputs": {"new-input": "node_2"}},
+            "node_2": {"locked": {"rev": "new"}},
+        }}
+        report = updater.summary(old, new, {}, {})
+        self.assertIn("| nixpkgs | old | — |", report)
+        self.assertIn("| new-input | — | new |", report)
+        self.assertNotIn("node_2", report)
 
 
 class Reports(unittest.TestCase):

@@ -116,11 +116,28 @@ def table(rows, headings):
 
 
 def input_versions(lock):
-    # Include transitive lock nodes, not just root inputs.
-    return {
-        name: json.dumps(node["locked"], sort_keys=True)
-        for name, node in lock["nodes"].items() if "locked" in node
-    }
+    # Root input names match flake.nix; node IDs are internal and may be renumbered.
+    nodes = lock["nodes"]
+    root = lock["root"]
+
+    def resolve(reference, following=()):
+        if isinstance(reference, str):
+            return reference
+        # A follows reference is an input path relative to the flake root.
+        path = tuple(reference)
+        if path in following:
+            raise ValueError("Cyclic flake input follows reference")
+        node = root
+        for name in path:
+            node = resolve(nodes[node]["inputs"][name], following + (path,))
+        return node
+
+    result = {}
+    for name, reference in nodes[root].get("inputs", {}).items():
+        node = nodes[resolve(reference)]
+        if "locked" in node:
+            result[name] = json.dumps(node["locked"], sort_keys=True)
+    return result
 
 
 def input_label(value):
@@ -166,7 +183,7 @@ def summary(old_lock, new_lock, before, after):
     inputs = changes(input_versions(old_lock), input_versions(new_lock))
     lines = ["<!-- flake-update-summary:start -->", "## Updated flake inputs", table(
         [(name, input_label(old), input_label(new)) for name, old, new in inputs],
-        ["Input (lock node)", "Before", "After"],
+        ["Input", "Before", "After"],
     ), "", "## Package changes",
         "Installed packages, package options of enabled programs/services, and vendored flake packages; no dependency closures.",
         "Same-version rebuilds show derivation hashes. — means added or removed."]
