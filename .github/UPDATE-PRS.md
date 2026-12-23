@@ -55,15 +55,21 @@ PRs or reopen closed ones. Every refresh starts from current `master` and reruns
 Only `flake.lock` is committed.
 
 The PR description lists changed flake lock nodes (including transitive inputs)
-and package versions before/after, grouped by NixOS, Darwin, and Home Manager
-configuration, including embedded Home Manager users. The inventory evaluates
+and package changes before/after, grouped by NixOS, Darwin, and Home Manager
+configuration (including embedded Home Manager users), plus vendored flake
+`packages` grouped by platform, whether installed or not. Vendored outputs use
+the same unfree-enabled evaluation as package-build CI and omit unsupported
+platforms. The inventory evaluates
 `environment.systemPackages`, `home.packages`, and package-typed options under
 enabled `programs`/`services`. It does not build systems or enumerate dependency
 closures. Nested program/service submodules (such as browser profiles and their
 extensions) are included. Packages buried in custom scripts or opaque wrappers
 are not generally discoverable; only their exposed package options/installed
-packages are reported. Rebuilds without version changes are omitted. Added and
-removed packages are included. The generated section is refreshed while preserving
+packages are reported. Same-version rebuilds are included with abbreviated
+derivation hashes, so wrappers such as `custom-emacs` also show changes to their
+bundled packages even when the Emacs version stays the same. Derivation changes
+indicate a changed build recipe, not necessarily changed output contents. Added
+and removed packages are included. The generated section is refreshed while preserving
 user text elsewhere in the description. Inventory evaluation failure leaves the
 existing proposal unchanged, like any other generation failure.
 
@@ -119,7 +125,7 @@ the marker unless you have verified the branch contents yourself.
 
 - `workflows/update.yml`: daily/manual/master triggers, job, and App authentication.
 - `scripts/update-pr.py`: PR lifecycle, ownership safeguards, and change reports.
-- `scripts/package-inventory.nix`: direct package metadata for each configuration.
+- `scripts/package-inventory.nix`: direct package metadata for configurations and vendored outputs.
 
 ### Migration from two tracks
 

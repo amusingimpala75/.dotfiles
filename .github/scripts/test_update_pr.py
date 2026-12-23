@@ -25,6 +25,7 @@ class Inventory(unittest.TestCase):
         args = run.call_args.args
         self.assertEqual(args[:5], ("nix", "eval", "--json", "--impure", "--expr"))
         self.assertIn('builtins.getFlake "git+file:/work/checkout?shallow=1"', args[5])
+        self.assertIn('packageOutputs = import (flake.outPath + "/.github/workflows/package-builds.nix")', args[5])
 
     @unittest.skipUnless(shutil.which("nix") and shutil.which("git"), "requires Nix and Git")
     def test_real_shallow_clone_includes_dirty_tracked_files_only(self):
@@ -55,7 +56,7 @@ class Inventory(unittest.TestCase):
             with patch.object(updater.os, "getcwd", return_value=str(clone)), \
                  patch.object(updater, "Path") as path:
                 path.return_value.with_name.return_value.read_text.return_value = (
-                    "{ flake }: { inherit (flake) value ambient; }"
+                    "{ flake, ... }: { inherit (flake) value ambient; }"
                 )
                 self.assertEqual(updater.inventory(), {"value": "dirty", "ambient": False})
 
@@ -74,6 +75,19 @@ class Reports(unittest.TestCase):
         self.assertIn("| added | — | 4 |", report)
         self.assertIn("| removed | 2 | — |", report)
         self.assertNotIn("| same |", report)
+
+    def test_same_version_rebuild_including_vendored_emacs(self):
+        old = {"name": "custom-emacs", "version": "30.2",
+               "drvPath": "/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-custom-emacs.drv"}
+        new = dict(old, drvPath="/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-custom-emacs.drv")
+        report = updater.summary(lock("a"), lock("b"),
+                                 {"packages/aarch64-darwin": [old]},
+                                 {"packages/aarch64-darwin": [new]})
+        self.assertIn("### packages/aarch64-darwin", report)
+        self.assertIn("| custom-emacs | 30.2 (build aaaaaaaaaaaa) | 30.2 (build bbbbbbbbbbbb) |", report)
+        self.assertEqual(updater.package_changes([old, old], [old]), [])
+        self.assertEqual(updater.package_changes([old], [dict(new, version="31")]),
+                         [("custom-emacs", "30.2", "31")])
 
     def test_preserve_user_text_and_ownership(self):
         body = "My notes\n\n" + updater.marker("full", "abc")
@@ -94,7 +108,7 @@ class Reports(unittest.TestCase):
         self.assertEqual(updater.cell("<tag>|\n"), "&lt;tag&gt;&#124; ")
 
     def test_no_version_changes(self):
-        self.assertIn("No direct package version changes.", updater.summary(lock("a"), lock("b"), {}, {}))
+        self.assertIn("No package changes.", updater.summary(lock("a"), lock("b"), {}, {}))
 
     def test_body_budget(self):
         with self.assertRaises(RuntimeError):

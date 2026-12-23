@@ -97,7 +97,8 @@ def inventory():
     return json.loads(run(
         "nix", "eval", "--json", "--impure", "--expr",
         f"let flake = builtins.getFlake {json.dumps('git+file:' + os.getcwd() + '?shallow=1')}; "
-        f"in ({expression}) {{ inherit flake; }}",
+        f"in ({expression}) {{ inherit flake; "
+        'packageOutputs = import (flake.outPath + "/.github/workflows/package-builds.nix") { inherit flake; }; }',
     ))
 
 
@@ -142,24 +143,43 @@ def versions(entries):
     return {name: ", ".join(sorted(values)) for name, values in result.items()}
 
 
+def package_changes(before, after):
+    old_versions, new_versions = versions(before), versions(after)
+    rows = {name: (old, new) for name, old, new in changes(old_versions, new_versions)}
+
+    def builds(entries, name):
+        return {entry["drvPath"] for entry in entries
+                if entry["name"] == name and entry.get("drvPath")}
+
+    def build_label(version, paths):
+        hashes = sorted(Path(path).name.split("-", 1)[0][:12] for path in paths)
+        return f"{version} (build {', '.join(hashes)})"
+
+    for name in old_versions.keys() & new_versions.keys():
+        old, new = builds(before, name), builds(after, name)
+        if name not in rows and old and new and old != new:
+            rows[name] = (build_label(old_versions[name], old), build_label(new_versions[name], new))
+    return [(name, *rows[name]) for name in sorted(rows)]
+
+
 def summary(old_lock, new_lock, before, after):
     inputs = changes(input_versions(old_lock), input_versions(new_lock))
     lines = ["<!-- flake-update-summary:start -->", "## Updated flake inputs", table(
         [(name, input_label(old), input_label(new)) for name, old, new in inputs],
         ["Input (lock node)", "Before", "After"],
-    ), "", "## Package version changes",
-        "Direct installed packages and package options of enabled programs/services; no dependency closures.",
-        "Versions unchanged by a rebuild are omitted. — means added or removed."]
+    ), "", "## Package changes",
+        "Installed packages, package options of enabled programs/services, and vendored flake packages; no dependency closures.",
+        "Same-version rebuilds show derivation hashes. — means added or removed."]
     for name in sorted(before.keys() | after.keys()):
-        rows = changes(versions(before.get(name, [])), versions(after.get(name, [])))
+        rows = package_changes(before.get(name, []), after.get(name, []))
         if rows:
             lines += ["", f"### {cell(name)}", table(
                 [(package, old or "—", new or "—") for package, old, new in rows],
                 ["Package", "Before", "After"],
             )]
-    if not any(changes(versions(before.get(n, [])), versions(after.get(n, [])))
+    if not any(package_changes(before.get(n, []), after.get(n, []))
                for n in before.keys() | after.keys()):
-        lines += ["", "No direct package version changes."]
+        lines += ["", "No package changes."]
     lines += ["<!-- flake-update-summary:end -->"]
     result = "\n".join(lines)
     # Never silently truncate the promised inventory or exceed GitHub's body limit.

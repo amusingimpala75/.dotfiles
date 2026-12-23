@@ -136,6 +136,14 @@ let
       inputs.nixpkgs = { inherit lib; };
       homeConfigurations.alice = home;
       nixosConfigurations.host = host;
+      packages.x86_64-linux = {
+        vendored = pkg "vendored" "6";
+        duplicate = pkg "vendored" "6";
+        unsupported = (pkg "unsupported" "7") // {
+          meta.platforms = [ "aarch64-darwin" ];
+          drvPath = throw "unsupported package evaluated";
+        };
+      };
     };
   };
   names = key: map (p: p.name) result.${key};
@@ -155,4 +163,7 @@ assert
     "service"
   ];
 assert names "nixosConfigurations/host" == [ "installed" ];
+assert names "packages/x86_64-linux" == [ "vendored" ];
+assert (builtins.head result."homeConfigurations/alice").drvPath == installed.drvPath;
+assert (builtins.head result."packages/x86_64-linux").drvPath == (pkg "vendored" "6").drvPath;
 result

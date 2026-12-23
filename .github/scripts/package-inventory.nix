@@ -1,6 +1,11 @@
-# Evaluation only: no closures or builds. Include direct package options from
-# enabled programs/services as well as installed system and Home Manager packages.
-{ flake }:
+# Evaluate metadata without building package outputs or enumerating closures.
+# Upstream import-from-derivation may still build evaluation-time inputs.
+# Include direct package options from
+# enabled programs/services, installed packages, and vendored flake outputs.
+{
+  flake,
+  packageOutputs ? flake.packages or { },
+}:
 let
   lib = flake.inputs.nixpkgs.lib;
   packages =
@@ -123,6 +128,11 @@ let
             [ ]
         ) options
       );
+  metadata = p: {
+    name = p.pname or (lib.getName p);
+    version = p.version or (lib.getVersion p);
+    inherit (p) drvPath;
+  };
   inventory =
     evaluated:
     let
@@ -135,10 +145,7 @@ let
             "programs"
             "services"
           ];
-      entries = map (p: {
-        name = p.pname or (lib.getName p);
-        version = p.version or (lib.getVersion p);
-      }) (direct ++ configured);
+      entries = map metadata (direct ++ configured);
     in
     lib.unique entries;
   hosts =
@@ -186,3 +193,15 @@ hosts "nixosConfigurations"
 // hosts "homeConfigurations"
 // embeddedHomes "nixosConfigurations"
 // embeddedHomes "darwinConfigurations"
+// lib.mapAttrs' (
+  system: outputs:
+  lib.nameValuePair "packages/${system}" (
+    lib.unique (
+      map metadata (
+        builtins.attrValues (
+          lib.filterAttrs (_: p: builtins.elem system (p.meta.platforms or [ system ])) outputs
+        )
+      )
+    )
+  )
+) packageOutputs
