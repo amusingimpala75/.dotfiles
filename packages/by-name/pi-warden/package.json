@@ -1,0 +1,111 @@
+{
+  "name": "pi-warden",
+  "version": "2.21.12",
+  "description": "Zero-key runtime guardrails for Pi, Claude Code, and Codex — blocks destructive commands and secret exfiltration, enforces project rules, and breaks agent loops.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Ryan Gapac",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DevMortimer/pi-warden.git"
+  },
+  "homepage": "https://github.com/DevMortimer/pi-warden#readme",
+  "bugs": "https://github.com/DevMortimer/pi-warden/issues",
+  "funding": "https://github.com/sponsors/DevMortimer",
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "claude-code",
+    "codex",
+    "coding-agents",
+    "prompt-injection",
+    "warden-s1",
+    "typesafe",
+    "jev",
+    "project-rules",
+    "code-quality",
+    "guardrails",
+    "harness-engineering"
+  ],
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "bin": {
+    "pi-warden": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./extension": {
+      "types": "./dist/extension.d.ts",
+      "import": "./dist/extension.js"
+    },
+    "./server": {
+      "types": "./dist/hosts/opencode.d.ts",
+      "import": "./dist/hosts/opencode.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "extensions",
+    "examples",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "pi": {
+    "extensions": [
+      "./extensions/index.js"
+    ],
+    "image": "https://raw.githubusercontent.com/DevMortimer/pi-warden/main/docs/preview.png"
+  },
+  "omp": {
+    "extensions": [
+      "./extensions/omp.js"
+    ]
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node scripts/prune-dist.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node scripts/run-tests.mjs",
+    "test:bun": "bun test tests/sqlite-adapter.test.ts tests/learning.test.ts tests/backend.test.ts",
+    "test:live": "node --env-file-if-exists=.env scripts/live-smoke.mjs",
+    "dev:pi": "node scripts/dev-pi.mjs",
+    "preview": "node scripts/render-preview.mjs",
+    "hero": "node scripts/render-hero.mjs",
+    "demo": "node scripts/record-demo.mjs",
+    "check": "node scripts/check.mjs",
+    "prepack": "npm run build",
+    "eval:ab": "node scripts/eval-ab.mjs",
+    "eval:power": "node eval/power.mjs",
+    "eval:judge": "node scripts/judge-bench.mjs",
+    "eval:replay": "node scripts/rules-replay.mjs",
+    "eval:rules": "node scripts/rules-bench.mjs",
+    "eval:rules-turn": "node scripts/rules-turn-bench.mjs",
+    "eval:supervision": "node --import tsx --env-file-if-exists=.env scripts/supervision-calibrate.mjs"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": ">=0.85.1 <2",
+    "@earendil-works/pi-tui": ">=0.85.1 <2"
+  },
+  "peerDependenciesMeta": {
+    "@earendil-works/pi-coding-agent": {
+      "optional": true
+    },
+    "@earendil-works/pi-tui": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.23.13",
+    "typescript": "^6.0.0"
+  },
+  "dependencies": {
+    "diff": "8.0.4",
+    "pi-typesafe": "^0.19.1"
+  }
+}
