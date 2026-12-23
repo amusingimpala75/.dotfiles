@@ -133,6 +133,35 @@ let
     version = p.version or (lib.getVersion p);
     inherit (p) drvPath;
   };
+  # Only traverse the Lisp packageRequires graph, not the full build closure.
+  # Deduplicate by package name before collecting derivation metadata.
+  emacsLispPackages =
+    roots:
+    map (entry: entry.package) (
+      builtins.genericClosure {
+        startSet = map (p: {
+          key = p.name;
+          package = p;
+        }) (builtins.filter (p: p != null) roots);
+        operator =
+          entry:
+          map (p: {
+            key = p.name;
+            package = p;
+          }) (builtins.filter (p: p != null) (entry.package.packageRequires or [ ]));
+      }
+    );
+  packageEntries =
+    p:
+    if p ? updateInventoryPackages then
+      lib.concatMap packageEntries p.updateInventoryPackages
+    else if p ? emacs && p ? explicitRequires then
+      packageEntries p.emacs
+      ++ map metadata (
+        builtins.filter (plugin: (plugin.pname or "") != "default") (emacsLispPackages p.explicitRequires)
+      )
+    else
+      [ (metadata p) ];
   inventory =
     evaluated:
     let
@@ -145,7 +174,7 @@ let
             "programs"
             "services"
           ];
-      entries = map metadata (direct ++ configured);
+      entries = lib.concatMap packageEntries (direct ++ configured);
     in
     lib.unique entries;
   hosts =
@@ -197,7 +226,7 @@ hosts "nixosConfigurations"
   system: outputs:
   lib.nameValuePair "packages/${system}" (
     lib.unique (
-      map metadata (
+      lib.concatMap packageEntries (
         builtins.attrValues (
           lib.filterAttrs (_: p: builtins.elem system (p.meta.platforms or [ system ])) outputs
         )

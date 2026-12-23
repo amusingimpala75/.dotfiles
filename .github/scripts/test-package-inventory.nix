@@ -15,6 +15,31 @@ let
   service = pkg "service" "2";
   hidden = pkg "disabled" "3";
   nested = pkg "nested" "4";
+  baseEmacs = pkg "emacs" "30.2";
+  lisp = (pkg "magit" "4.3") // {
+    packageRequires = [ lispDependency ];
+  };
+  lispDependency = (pkg "compat" "30") // {
+    packageRequires = [ lisp ];
+  };
+  defaultInit = (pkg "default" "0.1") // {
+    packageRequires = [
+      (pkg "only-via-default" "2")
+      null
+    ];
+  };
+  emacsEnvironment = (pkg "emacs-with-packages" "30.2") // {
+    emacs = baseEmacs;
+    explicitRequires = [
+      lisp
+      defaultInit
+      null
+    ];
+  };
+  customEmacs = (pkg "custom-emacs" "30.2") // {
+    updateInventoryPackages = [ emacsEnvironment ];
+    drvPath = throw "custom wrapper must not be instantiated";
+  };
   options = {
     home.packages = lib.mkOption {
       type = lib.types.listOf lib.types.package;
@@ -135,6 +160,20 @@ let
     flake = {
       inputs.nixpkgs = { inherit lib; };
       homeConfigurations.alice = home;
+      homeConfigurations.bob = lib.evalModules {
+        modules = [
+          homeModule
+          homeConfig
+          {
+            home.packages = lib.mkForce [
+              customEmacs
+              emacsEnvironment
+              lisp
+            ];
+          }
+        ];
+      };
+      packages.aarch64-darwin.custom-emacs = customEmacs;
       nixosConfigurations.host = host;
       packages.x86_64-linux = {
         vendored = pkg "vendored" "6";
@@ -164,6 +203,35 @@ assert
   ];
 assert names "nixosConfigurations/host" == [ "installed" ];
 assert names "packages/x86_64-linux" == [ "vendored" ];
+assert
+  map (p: removeAttrs p [ "drvPath" ]) result."packages/aarch64-darwin" == [
+    {
+      name = "emacs";
+      version = "30.2";
+    }
+    {
+      name = "magit";
+      version = "4.3";
+    }
+    {
+      name = "compat";
+      version = "30";
+    }
+    {
+      name = "only-via-default";
+      version = "2";
+    }
+  ];
+assert
+  names "homeConfigurations/bob" == [
+    "emacs"
+    "magit"
+    "compat"
+    "only-via-default"
+    "extension"
+    "nested"
+    "service"
+  ];
 assert (builtins.head result."homeConfigurations/alice").drvPath == installed.drvPath;
-assert (builtins.head result."packages/x86_64-linux").drvPath == (pkg "vendored" "6").drvPath;
+assert (builtins.head result."packages/aarch64-darwin").drvPath == baseEmacs.drvPath;
 result

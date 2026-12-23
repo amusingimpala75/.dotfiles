@@ -57,21 +57,30 @@ Only `flake.lock` is committed.
 The PR description lists changed top-level flake inputs using their declared
 names from `flake.nix` (resolved through the lockfile's root input mapping,
 including `follows` aliases). Transitive-only inputs and internal lock node IDs
-such as `nixpkgs_4` are omitted. It also lists package changes before/after, grouped by NixOS, Darwin, and Home Manager
-configuration (including embedded Home Manager users), plus vendored flake
-`packages` grouped by platform, whether installed or not. Vendored outputs use
-the same unfree-enabled evaluation as package-build CI and omit unsupported
-platforms. The inventory evaluates
+such as `nixpkgs_4` are omitted. Git revisions are displayed as seven characters;
+comparison still uses the full locked metadata.
+
+Package version changes appear in one table, deduplicated across NixOS, Darwin,
+and Home Manager configurations (including embedded users) and vendored flake
+`packages` on all supported platforms, whether installed or not. When a package
+has multiple versions across hosts, their distinct versions are listed together.
+Moving an unchanged package between hosts does not create a change. Vendored
+outputs use the same unfree-enabled evaluation as package-build CI and omit
+unsupported platforms. The inventory evaluates
 `environment.systemPackages`, `home.packages`, and package-typed options under
-enabled `programs`/`services`. It does not build systems or enumerate dependency
-closures. Nested program/service submodules (such as browser profiles and their
+enabled `programs`/`services`. It does not build systems or enumerate full build
+dependency closures. Nested program/service submodules (such as browser profiles and their
 extensions) are included. Packages buried in custom scripts or opaque wrappers
 are not generally discoverable; only their exposed package options/installed
-packages are reported. Same-version rebuilds are included with abbreviated
-derivation hashes, so wrappers such as `custom-emacs` also show changes to their
-bundled packages even when the Emacs version stays the same. Derivation changes
-indicate a changed build recipe, not necessarily changed output contents. Added
-and removed packages are included. The generated section is refreshed while preserving
+packages are reported. `custom-emacs` explicitly exposes its configured Emacs
+for inventory: the report lists the base editor and bundled Lisp packages
+(including their Lisp `packageRequires` dependencies), rather than the wrapper.
+Lisp packages use their normal package names so vendored copies also deduplicate.
+The generated `default.el` configuration package is omitted. Same-version
+rebuilds appear in a separate, sorted bullet list of package names, deduplicated
+across hosts and platforms. Derivation paths are compared internally but hashes
+are not displayed. Packages with version changes appear only in the version
+table; added and removed packages are included there too. The generated section is refreshed while preserving
 user text elsewhere in the description. Inventory evaluation failure leaves the
 existing proposal unchanged, like any other generation failure.
 
@@ -122,6 +131,23 @@ conservatively. Close that PR and manually dispatch the workflow to start fresh.
 A failure between initial branch creation and PR creation can leave an orphaned
 bot branch; inspect and delete it manually. Do not repair ownership by changing
 the marker unless you have verified the branch contents yourself.
+
+## Local body preview
+
+From this checkout, generate the Markdown without creating/updating a PR:
+
+```sh
+python3 .github/scripts/update-pr.py --preview > /tmp/update-pr-preview.md
+```
+
+This compares the current lockfile with a fresh `nix flake update`, using the
+same inventory and report formatter as automation. It runs in a temporary clone,
+including local tracked edits and staged additions but excluding untracked files.
+It does not modify this checkout, fetch `master`, push, or call GitHub. Nix may
+fetch inputs and build evaluation-time dependencies, so generation can take time
+and requires the same Nix access as normal inventory evaluation. Diagnostics go
+to stderr; stdout contains only the body Markdown. The bot's hidden ownership
+marker is omitted. Open the output in a Markdown preview to inspect formatting.
 
 ## Maintenance
 

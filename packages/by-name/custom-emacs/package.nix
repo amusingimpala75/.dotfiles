@@ -21,28 +21,33 @@
   symlinkJoin,
   ...
 }:
+let
+  configuredEmacs = emacsWithPackagesFromUsePackage {
+    package = emacs;
+    alwaysTangle = true;
+    defaultInitFile = true;
+    config = ./init.el;
+    extraEmacsPackages = epkgs: [
+      (epkgs.treesit-grammars.with-grammars (
+        p:
+        # This line is the same as with-all-grammars
+        (builtins.attrValues p)
+        # This line allows us to copy any of the nvim parsers
+        # that (for some reason) aren't exposed normally
+        ++ (map (s: vimPlugins.nvim-treesitter-parsers."${s}".origGrammar) [
+          "doxygen"
+        ])
+      ))
+    ];
+  };
+in
 symlinkJoin {
   pname = "custom-emacs";
   inherit (emacs) version;
+  # Report the underlying editor and Lisp packages, not this symlink wrapper.
+  passthru.updateInventoryPackages = [ configuredEmacs ];
   paths = [
-    (emacsWithPackagesFromUsePackage {
-      package = emacs;
-      alwaysTangle = true;
-      defaultInitFile = true;
-      config = ./init.el;
-      extraEmacsPackages = epkgs: [
-        (epkgs.treesit-grammars.with-grammars (
-          p:
-          # This line is the same as with-all-grammars
-          (builtins.attrValues p)
-          # This line allows us to copy any of the nvim parsers
-          # that (for some reason) aren't exposed normally
-          ++ (map (s: vimPlugins.nvim-treesitter-parsers."${s}".origGrammar) [
-            "doxygen"
-          ])
-        ))
-      ];
-    })
+    configuredEmacs
 
     # Dictionary support
     (aspellWithDicts (dicts: [ dicts.en ]))

@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Regenerate the all-input update PR, preserving user ownership."""
 
+import argparse
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
+import tempfile
 import uuid
 
 
@@ -90,13 +92,13 @@ def current_pr(repo, number, track, expected):
     return pr
 
 
-def inventory():
+def inventory(directory=None):
     expression = Path(__file__).with_name("package-inventory.nix").read_text()
     # Include the dirty lockfile but exclude ambient untracked files. Actions
     # checks out shallow clones, so explicitly allow those without fetching history.
     return json.loads(run(
         "nix", "eval", "--json", "--impure", "--expr",
-        f"let flake = builtins.getFlake {json.dumps('git+file:' + os.getcwd() + '?shallow=1')}; "
+        f"let flake = builtins.getFlake {json.dumps('git+file:' + str(directory or os.getcwd()) + '?shallow=1')}; "
         f"in ({expression}) {{ inherit flake; "
         'packageOutputs = import (flake.outPath + "/.github/workflows/package-builds.nix") { inherit flake; }; }',
     ))
@@ -144,7 +146,9 @@ def input_label(value):
     if value is None:
         return "—"
     locked = json.loads(value)
-    return locked.get("rev") or locked.get("url") or locked.get("narHash") or value
+    if locked.get("rev"):
+        return locked["rev"][:7]
+    return locked.get("url") or locked.get("narHash") or value
 
 
 def changes(before, after):
@@ -161,22 +165,22 @@ def versions(entries):
 
 
 def package_changes(before, after):
+    return changes(versions(before), versions(after))
+
+
+def rebuilt_packages(before, after):
+    def builds(entries):
+        result = {}
+        for entry in entries:
+            if entry.get("drvPath"):
+                result.setdefault(entry["name"], set()).add(entry["drvPath"])
+        return result
+
     old_versions, new_versions = versions(before), versions(after)
-    rows = {name: (old, new) for name, old, new in changes(old_versions, new_versions)}
-
-    def builds(entries, name):
-        return {entry["drvPath"] for entry in entries
-                if entry["name"] == name and entry.get("drvPath")}
-
-    def build_label(version, paths):
-        hashes = sorted(Path(path).name.split("-", 1)[0][:12] for path in paths)
-        return f"{version} (build {', '.join(hashes)})"
-
-    for name in old_versions.keys() & new_versions.keys():
-        old, new = builds(before, name), builds(after, name)
-        if name not in rows and old and new and old != new:
-            rows[name] = (build_label(old_versions[name], old), build_label(new_versions[name], new))
-    return [(name, *rows[name]) for name in sorted(rows)]
+    old_builds, new_builds = builds(before), builds(after)
+    return sorted(name for name in old_builds.keys() & new_builds.keys()
+                  if old_versions[name] == new_versions[name]
+                  and old_builds[name] != new_builds[name])
 
 
 def summary(old_lock, new_lock, before, after):
@@ -184,19 +188,23 @@ def summary(old_lock, new_lock, before, after):
     lines = ["<!-- flake-update-summary:start -->", "## Updated flake inputs", table(
         [(name, input_label(old), input_label(new)) for name, old, new in inputs],
         ["Input", "Before", "After"],
-    ), "", "## Package changes",
-        "Installed packages, package options of enabled programs/services, and vendored flake packages; no dependency closures.",
-        "Same-version rebuilds show derivation hashes. — means added or removed."]
-    for name in sorted(before.keys() | after.keys()):
-        rows = package_changes(before.get(name, []), after.get(name, []))
-        if rows:
-            lines += ["", f"### {cell(name)}", table(
-                [(package, old or "—", new or "—") for package, old, new in rows],
-                ["Package", "Before", "After"],
-            )]
-    if not any(package_changes(before.get(n, []), after.get(n, []))
-               for n in before.keys() | after.keys()):
-        lines += ["", "No package changes."]
+    ), "", "## Package version changes",
+        "Deduplicated across all configurations and vendored packages, including base Emacs and bundled Lisp packages.",
+        "— means added or removed."]
+    old_packages = [entry for entries in before.values() for entry in entries]
+    new_packages = [entry for entries in after.values() for entry in entries]
+    rows = package_changes(old_packages, new_packages)
+    if rows:
+        lines += ["", table(
+            [(package, old or "—", new or "—") for package, old, new in rows],
+            ["Package", "Before", "After"],
+        )]
+    else:
+        lines += ["", "No package version changes."]
+    rebuilt = rebuilt_packages(old_packages, new_packages)
+    if rebuilt:
+        lines += ["", "## Rebuilt packages (version unchanged)", ""]
+        lines += [f"- {cell(name)}" for name in rebuilt]
     lines += ["<!-- flake-update-summary:end -->"]
     result = "\n".join(lines)
     # Never silently truncate the promised inventory or exceed GitHub's body limit.
@@ -209,6 +217,26 @@ def with_summary(body, report):
     if SUMMARY.search(body):
         return SUMMARY.sub(lambda _: report, body)
     return body.rstrip() + "\n\n" + report
+
+
+def preview():
+    """Generate fresh Markdown in an isolated clone; never call GitHub or publish."""
+    source = run("git", "rev-parse", "--show-toplevel")
+    with tempfile.TemporaryDirectory(prefix="flake-update-preview-") as directory:
+        checkout = Path(directory) / "checkout"
+        patch = Path(directory) / "changes.patch"
+        run("git", "clone", "--quiet", "--shared", source, str(checkout))
+        # Include local tracked edits (also staged additions), but not untracked files.
+        run("git", "-C", source, "diff", "--binary", "--no-ext-diff", "--no-textconv",
+            f"--output={patch}", "HEAD", "--")
+        if patch.stat().st_size:
+            run("git", "-C", str(checkout), "apply", "--index", str(patch))
+        old_lock = json.loads((checkout / "flake.lock").read_text())
+        before = inventory(checkout)
+        run("nix", "flake", "update", "--flake", str(checkout))
+        new_lock = json.loads((checkout / "flake.lock").read_text())
+        report = summary(old_lock, new_lock, before, inventory(checkout))
+        print(with_summary("Autogenerated input update.", report))
 
 
 def main():
@@ -330,4 +358,11 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--preview", action="store_true",
+                        help="print a freshly generated PR body without publishing or changing this checkout")
+    args = parser.parse_args()
+    if args.preview:
+        preview()
+    else:
+        main()
