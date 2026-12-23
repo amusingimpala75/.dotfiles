@@ -41,6 +41,7 @@
 
   flake.modules.homeManager.rex-server =
     {
+      config,
       lib,
       pkgs,
       osConfig,
@@ -61,9 +62,16 @@
         enable = true;
         extensions = [
           {
+            package = "${pkgs.local.screensaver-rex}/share/screensaver-rex/init.lua";
+            setup = {
+              rex_cli = ''"${lib.getExe config.programs.rex.package}"'';
+              saver = ''"matrix"'';
+            };
+          }
+          {
             package = "${inputs.leaf}/lua/leaf/init.lua";
             setup = {
-              bin = builtins.toJSON (lib.getExe leaf);
+              bin = ''"${lib.getExe leaf}"'';
               path = ''(os.getenv("PATH") or "")'';
             };
           }
