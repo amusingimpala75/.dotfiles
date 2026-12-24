@@ -17,12 +17,14 @@ perhaps even to the installation.
   possible before defaulting to a simple edit. For example, if you are adding a rust
   dependency you should use `cargo add` rather than manually editing, and when creating
   a rust project you should use `cargo init` instead of manually writing the `Cargo.toml`.
+- Nix projects should generally have a formatter. For ones that do, make sure to run
+  `nix fmt` once you are all done with making changes, so that CI/CD doesn't fail for
+  formatting issues.
 
 # Advice
 
 These are a list of various things you should know about this setup to be able to operate
-to the best of your ability, instead of sitting around, wasting tokens trying to figure
-out why things are the way they are.
+to the best of your ability, instead of wasting tokens.
 
 - I often use Jujutsu for my version control, so if git isn't behaving like you thought
   it may just be that the repo is using Jujutsu. If placed in a Jujutsu workspace, you
