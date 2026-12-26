@@ -78,7 +78,7 @@
         firefox
         ghostty
         iets
-        ladybird
+        # ladybird
         minecraft
         ng-nix
         pi
