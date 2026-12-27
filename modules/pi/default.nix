@@ -6,11 +6,22 @@
   flake.modules.homeManager.pi =
     {
       config,
+      lib,
       pkgs,
       ...
     }:
     let
       config-dir = ".config/pi/agent";
+      rex = inputs.rex.packages.${pkgs.stdenv.hostPlatform.system}.rex;
+      rex-skill = pkgs.runCommand "rex-skill-${rex.version}" { } ''
+        export HOME="$TMPDIR/home"
+        export XDG_CONFIG_HOME="$HOME/.config"
+        export PI_CODING_AGENT_DIR="$HOME/pi"
+        mkdir -p "$HOME"
+        ${lib.getExe rex} skill setup --agent pi
+        mkdir -p "$out"
+        cp "$HOME/.agents/skills/rex/SKILL.md" "$out/SKILL.md"
+      '';
     in
     {
       imports = [
@@ -38,6 +49,7 @@
             [
               commands
               notify
+              pi-lumiere
               pi-warden
               pi-typesafe
               pi-sandbox
@@ -46,6 +58,11 @@
               subagent
               tools
             ];
+          skills = [
+            "${pkgs.lumiere.src}/src/skill"
+            rex-skill
+          ]
+          ++ (map (name: ./skills/${name}) (builtins.attrNames (builtins.readDir ./skills)));
           quietStartup = "header";
           tuiMode = "regular";
         };
@@ -76,6 +93,7 @@
           with pkgs;
           [
             ccusage
+            lumiere
           ]
           ++ (lib.optionals pkgs.stdenv.hostPlatform.isLinux (
             with pkgs;
@@ -101,10 +119,13 @@
         # Custom agents and skills remain mutable, out-of-store resources.
         file."${config-dir}/agents".source =
           config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/.dotfiles/modules/pi/agents";
-        file."${config-dir}/skills".source =
-          config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/.dotfiles/modules/pi/skills";
         file."${config-dir}/sandbox.json".source =
           config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/.dotfiles/modules/pi/sandbox.json";
       };
     };
+
+  flake-file.inputs.lumiere = {
+    url = "github:aduverger/lumiere";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
 }

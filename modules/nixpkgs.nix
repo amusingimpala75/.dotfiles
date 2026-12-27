@@ -19,6 +19,8 @@ let
     inputs.emacs-overlay.overlays.default
     self.overlays.emacs-packages
 
+    inputs.lumiere.overlays.default
+
     self.overlays.lib
 
     self.overlays.by-name

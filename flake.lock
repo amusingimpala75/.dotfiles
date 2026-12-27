@@ -318,6 +318,24 @@
         "type": "github"
       }
     },
+    "flake-utils": {
+      "inputs": {
+        "systems": "systems"
+      },
+      "locked": {
+        "lastModified": 1731533236,
+        "narHash": "sha256-l0KFg5HjrsfsO/JpG+r7fRrqm12kzFHyUHqHCVpMMbI=",
+        "owner": "numtide",
+        "repo": "flake-utils",
+        "rev": "11707dc2f618dd54ca8739b309ec4fc024de578b",
+        "type": "github"
+      },
+      "original": {
+        "owner": "numtide",
+        "repo": "flake-utils",
+        "type": "github"
+      }
+    },
     "freerdp": {
       "inputs": {
         "nixpkgs": [
@@ -436,23 +454,24 @@
         "type": "github"
       }
     },
-    "leaf": {
+    "lumiere": {
       "inputs": {
+        "flake-utils": "flake-utils",
         "nixpkgs": [
           "nixpkgs"
         ]
       },
       "locked": {
-        "lastModified": 1798371666,
-        "narHash": "sha256-9QXaPplrWRfFDX+AGX7cl0PhI8f1wtnBURTUxMiGsU8=",
-        "owner": "DeepanshuMishraa",
-        "repo": "leaf",
-        "rev": "aa0a142136706621c5d9d066f6abbeae84c5d8dd",
+        "lastModified": 1798270799,
+        "narHash": "sha256-XgmmfsOBvHh/VOWP+I3Bn327SB9vQ4jiNZ5bFr/Wi3E=",
+        "owner": "aduverger",
+        "repo": "lumiere",
+        "rev": "7310d59033e6623450284f0a97a358fbab917dd2",
         "type": "github"
       },
       "original": {
-        "owner": "DeepanshuMishraa",
-        "repo": "leaf",
+        "owner": "aduverger",
+        "repo": "lumiere",
         "type": "github"
       }
     },
@@ -760,7 +779,7 @@
         "home-manager": "home-manager",
         "iets": "iets",
         "impermanence": "impermanence",
-        "leaf": "leaf",
+        "lumiere": "lumiere",
         "nix-darwin": "nix-darwin",
         "nix-index-database": "nix-index-database",
         "nix-rosetta-builder": "nix-rosetta-builder",
@@ -793,6 +812,21 @@
       "original": {
         "owner": "Mic92",
         "repo": "sops-nix",
+        "type": "github"
+      }
+    },
+    "systems": {
+      "locked": {
+        "lastModified": 1681028828,
+        "narHash": "sha256-Vy1rq5AaRuLzOxct8nz4T6wlgyUR7zLU309k9mBC768=",
+        "owner": "nix-systems",
+        "repo": "default",
+        "rev": "da67096a3b9bf56a91d16901293e51ba5b49a27e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-systems",
+        "repo": "default",
         "type": "github"
       }
     },

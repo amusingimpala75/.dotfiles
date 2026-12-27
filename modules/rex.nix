@@ -47,16 +47,11 @@
       osConfig,
       ...
     }:
-    let
-      leaf = inputs.leaf.packages.${pkgs.stdenv.hostPlatform.system}.default;
-    in
     {
       imports = [
         inputs.rex.homeManagerModules.default
         self.homeModules.rex-nix
       ];
-
-      home.packages = [ leaf ];
 
       programs.rex = {
         enable = true;
@@ -66,13 +61,6 @@
             setup = {
               rex_cli = ''"${lib.getExe config.programs.rex.package}"'';
               saver = ''"matrix"'';
-            };
-          }
-          {
-            package = "${inputs.leaf}/lua/leaf/init.lua";
-            setup = {
-              bin = ''"${lib.getExe leaf}"'';
-              path = ''(os.getenv("PATH") or "")'';
             };
           }
         ];
@@ -97,14 +85,8 @@
       };
     };
 
-  flake-file.inputs = {
-    leaf = {
-      url = "github:DeepanshuMishraa/leaf";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-    rex = {
-      url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
+  flake-file.inputs.rex = {
+    url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
+    inputs.nixpkgs.follows = "nixpkgs";
   };
 }

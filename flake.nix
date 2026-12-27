@@ -72,8 +72,8 @@
         nixpkgs.follows = "nixpkgs";
       };
     };
-    leaf = {
-      url = "github:DeepanshuMishraa/leaf";
+    lumiere = {
+      url = "github:aduverger/lumiere";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nix-darwin = {
