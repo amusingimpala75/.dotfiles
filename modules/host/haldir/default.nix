@@ -28,6 +28,7 @@ in
     self.lib.mkNixos "x86_64-linux" "haldir" (
       {
         config,
+        lib,
         ...
       }:
       {
@@ -54,7 +55,7 @@ in
                   region_id = 999;
                   region_code = "haldir";
                   region_name = "Haldir";
-                  automatically_add_embedded_derp_region = true;
+                  add_region_to_map = true;
                   verify_clients = true;
                   stun_listen_addr = "0.0.0.0:3478";
                   private_key_path = "/var/lib/headscale/derp_server_private.key";
@@ -73,9 +74,17 @@ in
                   api_token = "file:${config.sops.secrets."cloudflare_api_token".path}";
                 };
                 nameservers.global = [
-                  "1.1.1.1"
-                  "8.8.8.8"
-                  "9.9.9.9"
+                  # Cloudflare
+                  # "1.1.1.1"
+                  # Google
+                  # "8.8.8.8"
+                  # Quad9
+                  # "9.9.9.9"
+                  # dnsforge.de
+                  "49.12.223.2"
+                  "49.12.43.208"
+                  "2a01:4f8:c17:4fbc::2"
+                  "2a01:4f8:c012:ed89::208"
                 ];
               };
               listen_addr = "127.0.0.1:8080";
@@ -153,10 +162,13 @@ in
           };
         };
 
-        nix.settings.trusted-users = [
-          "nixos"
-          "root"
-        ];
+        nix = {
+          registry = lib.mkForce { };
+          settings.trusted-users = [
+            "nixos"
+            "root"
+          ];
+        };
 
         boot = {
           loader = {
