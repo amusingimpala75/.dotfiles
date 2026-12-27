@@ -45,14 +45,42 @@ There is no automatic merge.
 ## Behavior
 
 One updater runs daily at **04:00 America/New_York** (EST in winter, EDT in
-summer) and updates **all flake inputs**. GitHub schedules are best-effort and
+summer) and updates **all flake inputs and opted-in vendored packages**. GitHub schedules are best-effort and
 may start late, especially on the hour; this is not a guaranteed execution time.
 The timezone is explicit rather than relying on GitHub's default UTC.
 
 Each schedule or manual run can open one PR or update the existing open PR. A push to `master` refreshes existing bot-managed PRs only; it does not create
 PRs or reopen closed ones. Every refresh starts from current `master` and reruns
-`nix flake update`, so it can pick up upstream changes between scheduled runs.
-Only `flake.lock` is committed.
+`nix flake update`, followed by `nix-update --flake -u` for each eligible package,
+so it can pick up upstream changes between scheduled runs. The same PR includes
+`flake.lock` and changes under `packages/`, including generated dependency locks
+and package data. Changes elsewhere abort publication.
+
+Package updates opt in through `passthru.updateScript` on exported
+`packages/by-name` packages available on each runner. Generation is sequential:
+
+1. **Ubuntu** captures PR ownership and the current `master` revision, updates
+   flake inputs, and runs Linux/shared package updaters.
+2. **macOS (Apple Silicon)** applies the Linux patch at that same base revision
+   and runs remaining Darwin updaters, including `kapitsa` and `rift-lua`.
+   Packages already updated on Linux are skipped, so shared updaters run once.
+3. **Ubuntu** publishes the combined patch as one PR, using a fresh App token
+   and rechecking ownership and the base revision. It does not rerun updaters.
+
+The jobs exchange cumulative binary patches and metadata through artifacts scoped
+to the same workflow run, with one-day retention. Generated package files are
+staged before export so they survive the handoff and participate in inventory.
+Both generation stages must succeed before publication; failure leaves the
+existing PR unchanged. User-managed PRs and refresh-only runs with no open PR
+skip generation and publication.
+
+The updater discovers policies after updating inputs and uses `nix-update` and
+`NIX_PATH` from the updated, pinned nixpkgs input. `-u` preserves branch-update
+flags, custom dependency-lock regeneration, and intentional no-op pins such as
+`webster-1913-dictd`. Packages without a declared script (including local sources,
+inherited versions, and packages requiring manual cache regeneration) and
+vendored Emacs packages are left alone. Add a suitable `updateScript` to opt in
+another by-name package supported on x86_64 Linux or Apple Silicon macOS.
 
 The PR description lists changed top-level flake inputs using their declared
 names from `flake.nix` (resolved through the lockfile's root input mapping,
@@ -120,8 +148,11 @@ so newer events can supersede pending ones. If a scheduled creation is
 superseded by a refresh-only run with no open PR, manually dispatch the workflow or
 wait for its next schedule.
 
-Generation failure leaves the existing branch and PR unchanged. Ownership is
-rechecked before publishing; SHA leases protect branch replacements and
+Generation failure leaves the existing branch and PR unchanged. If `master`
+advances during the pipeline, publication aborts rather than proposing a stale
+base; the queued master-push run can regenerate an existing PR, or manually
+dispatch again to create a new one. Ownership is rechecked before publishing;
+SHA leases protect branch replacements and
 deletions against concurrent pushes. If someone pushes during generation, the
 bot pauses or its leased push fails instead of overwriting their work.
 
@@ -140,8 +171,10 @@ From this checkout, generate the Markdown without creating/updating a PR:
 python3 .github/scripts/update-pr.py --preview > /tmp/update-pr-preview.md
 ```
 
-This compares the current lockfile with a fresh `nix flake update`, using the
-same inventory and report formatter as automation. It runs in a temporary clone,
+This runs a fresh `nix flake update` and the vendored package updaters supported
+on the local platform, using the same inventory and report formatter as automation.
+This single-machine preview does not run the other platform's updaters and may
+therefore differ from the full two-platform CI result. It runs in a temporary clone,
 including local tracked edits and staged additions but excluding untracked files.
 It does not modify this checkout, fetch `master`, push, or call GitHub. Nix may
 fetch inputs and build evaluation-time dependencies, so generation can take time
@@ -154,6 +187,7 @@ marker is omitted. Open the output in a Markdown preview to inspect formatting.
 - `workflows/update.yml`: daily/manual/master triggers, job, and App authentication.
 - `scripts/update-pr.py`: PR lifecycle, ownership safeguards, and change reports.
 - `scripts/package-inventory.nix`: direct package metadata for configurations and vendored outputs.
+- `scripts/package-updates.nix`: native-platform discovery of opted-in by-name packages.
 
 ### Migration from two tracks
 
@@ -182,8 +216,13 @@ nix eval --impure --json --expr '
 
 These updater regression tests are run locally, not by the flake-check workflow.
 
-The Python tests mock GitHub and update generation. When Nix and Git are
-available, a regression test also evaluates a tiny input-free flake in a temporary
-shallow clone, checking that dirty tracked files are included and untracked files
-are excluded. The tests do not modify this checkout's lockfile, contact GitHub,
-or exercise live App credentials.
+The Python tests mock GitHub and upstream update generation. A Git integration
+test simulates all three jobs in separate local clones, verifies cumulative
+patch transfer (including generated files and binary data), confirms shared
+updaters run once, and publishes only to a temporary local repository. Tests also
+cover failed/incomplete stages, base/repository mismatches, dirty checkouts,
+master advancement, and ownership safeguards. When Nix and Git are available,
+a regression test evaluates a tiny input-free flake in a temporary shallow clone,
+checking that dirty tracked files are included and untracked files are excluded.
+The tests do not modify this checkout's lockfile, contact GitHub, or exercise
+live App credentials.

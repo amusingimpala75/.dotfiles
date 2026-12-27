@@ -11,16 +11,19 @@ name: Flake update
 permissions:
   contents: read
 
-# Serialize every update without cancelling a running regeneration.
+# Serialize the whole pipeline without cancelling a running regeneration.
 # Keep the former full-track group during migration.
 concurrency:
   group: flake-update-full
   cancel-in-progress: false
 
 jobs:
-  update:
+  linux:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    outputs:
+      ready: ${{ steps.prepare.outputs.ready }}
+      base: ${{ steps.prepare.outputs.base }}
     steps:
     - uses: actions/create-github-app-token@v2.2.2
       id: app
@@ -41,8 +44,82 @@ jobs:
       with:
         extra-conf: experimental-features = flakes nix-command pipe-operators
 
-    - name: Maintain update PR
+    - name: Update inputs and Linux/shared packages
+      id: prepare
       env:
         GH_TOKEN: ${{ steps.app.outputs.token }}
         REFRESH_ONLY: ${{ github.event_name == 'push' }}
-      run: python3 .github/scripts/update-pr.py
+      run: python3 .github/scripts/update-pr.py --prepare "$RUNNER_TEMP/flake-update"
+
+    - uses: actions/upload-artifact@v4.6.2
+      if: steps.prepare.outputs.ready == 'true'
+      with:
+        name: flake-update-linux
+        path: ${{ runner.temp }}/flake-update/
+        if-no-files-found: error
+        retention-days: 1
+
+  darwin:
+    needs: linux
+    if: needs.linux.outputs.ready == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+    - uses: actions/checkout@v6.1.0
+      with:
+        ref: ${{ needs.linux.outputs.base }}
+        persist-credentials: false
+
+    - uses: DeterminateSystems/nix-installer-action@v22
+      with:
+        extra-conf: experimental-features = flakes nix-command pipe-operators
+
+    - uses: actions/download-artifact@v4.3.0
+      with:
+        name: flake-update-linux
+        path: ${{ runner.temp }}/flake-update/
+
+    - name: Update remaining Darwin packages
+      run: python3 .github/scripts/update-pr.py --darwin "$RUNNER_TEMP/flake-update"
+
+    - uses: actions/upload-artifact@v4.6.2
+      with:
+        name: flake-update-darwin
+        path: ${{ runner.temp }}/flake-update/
+        if-no-files-found: error
+        retention-days: 1
+
+  publish:
+    needs: [linux, darwin]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+    # Mint a fresh token after generation, which may exceed a token's lifetime.
+    - uses: actions/create-github-app-token@v2.2.2
+      id: app
+      with:
+        app-id: ${{ secrets.FLAKE_UPDATE_APP_ID }}
+        private-key: ${{ secrets.FLAKE_UPDATE_APP_PRIVATE_KEY }}
+        owner: ${{ github.repository_owner }}
+        repositories: ${{ github.event.repository.name }}
+        permission-contents: write
+        permission-pull-requests: write
+
+    - uses: actions/checkout@v6.1.0
+      with:
+        ref: ${{ needs.linux.outputs.base }}
+        token: ${{ steps.app.outputs.token }}
+
+    - uses: DeterminateSystems/nix-installer-action@v22
+      with:
+        extra-conf: experimental-features = flakes nix-command pipe-operators
+
+    - uses: actions/download-artifact@v4.3.0
+      with:
+        name: flake-update-darwin
+        path: ${{ runner.temp }}/flake-update/
+
+    - name: Maintain combined update PR
+      env:
+        GH_TOKEN: ${{ steps.app.outputs.token }}
+      run: python3 .github/scripts/update-pr.py --publish "$RUNNER_TEMP/flake-update"
