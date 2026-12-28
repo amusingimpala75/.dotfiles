@@ -18,7 +18,7 @@ let
     }
   ) (builtins.fromJSON (builtins.readFile ./index.json));
   # The next update records the Mojang snapshot used to generate index.json.
-  version = "26.4-snapshot-7";
+  version = "26.4.1";
   links = map (track: {
     inherit (track) name;
     path = track;
@@ -67,5 +67,6 @@ in
       passthru.tracks = builtins.listToAttrs tracks;
     })
   ) albums;
+  pos = __curPos;
   meta.platforms = lib.platforms.all;
 })
