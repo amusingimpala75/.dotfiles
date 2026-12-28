@@ -20,9 +20,16 @@ STATE = re.compile(r"<!-- flake-update-state: (\{[^\n]*\}) -->")
 
 
 def run(*args, input=None, cwd=None):
-    return subprocess.run(
-        args, input=input, cwd=cwd, text=True, check=True, stdout=subprocess.PIPE
-    ).stdout.strip()
+    try:
+        return subprocess.run(
+            args, input=input, cwd=cwd, text=True, check=True, stdout=subprocess.PIPE
+        ).stdout.strip()
+    except subprocess.CalledProcessError as error:
+        # Tracebacks omit captured stdout, where child tools may put diagnostics.
+        # Keep successful structured output private to callers, but expose failures.
+        if error.stdout:
+            print(error.stdout, file=sys.stderr, end="" if error.stdout.endswith("\n") else "\n")
+        raise
 
 
 def api(repo, path, method="GET", payload=None, paginate=False):

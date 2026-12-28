@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -28,6 +29,27 @@ def working_directory(path):
         yield
     finally:
         os.chdir(previous)
+
+
+class CommandOutput(unittest.TestCase):
+    def test_success_returns_structured_stdout_without_logging_it(self):
+        diagnostics = io.StringIO()
+        with contextlib.redirect_stderr(diagnostics):
+            result = updater.run(sys.executable, "-c", 'print(\'{"ok": true}\')')
+        self.assertEqual(result, '{"ok": true}')
+        self.assertEqual(diagnostics.getvalue(), "")
+
+    def test_failure_logs_captured_stdout_and_preserves_error(self):
+        for output in ["child diagnostic\n", "child diagnostic", ""]:
+            with self.subTest(output=output):
+                diagnostics = io.StringIO()
+                with contextlib.redirect_stderr(diagnostics):
+                    with self.assertRaises(subprocess.CalledProcessError) as caught:
+                        updater.run(sys.executable, "-c",
+                                    f"import sys; sys.stdout.write({output!r}); sys.exit(7)")
+                self.assertEqual(caught.exception.returncode, 7)
+                self.assertEqual(caught.exception.stdout, output)
+                self.assertEqual(diagnostics.getvalue(), "child diagnostic\n" if output else "")
 
 
 class Inventory(unittest.TestCase):
