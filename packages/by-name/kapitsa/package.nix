@@ -9,13 +9,13 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "kapitsa";
-  version = "0.2.40";
+  version = "0.2.45";
 
   src = fetchFromGitHub {
     owner = "nace-ai";
     repo = "kapitsa";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-DmAtzPS3Z1PKGpk8Sa16N1nqyEZGj/+CyrhlQZ01Auo=";
+    hash = "sha256-vc0DU7TUPoH+K9650UsDdO8RLa9o1vpgvaVw3Y5bhTk=";
   };
 
   __structuredAttrs = true;

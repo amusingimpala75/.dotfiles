@@ -8,13 +8,13 @@
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "screensaver-rex";
-  version = "0-unstable-2026-12-21";
+  version = "0-unstable-2026-12-25";
 
   src = fetchFromGitHub {
     owner = "kevinswiber";
     repo = "screensaver.rex";
-    rev = "d73eedda740996ecf801ae0325d74ab48ae3381f";
-    hash = "sha256-1D4YoYOK9WPadI3gOh6Bzyk/hQmgYYW7oxPPHyY6r6s=";
+    rev = "6c8eb8ee503b0ff3839bb3d57b39f5542d06fb65";
+    hash = "sha256-X1y7EsCUHnevmHk6rZC/pC3h39c4635NCGnKwNj34FM=";
   };
 
   __structuredAttrs = true;
