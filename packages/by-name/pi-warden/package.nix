@@ -35,7 +35,7 @@ buildNpmPackage (finalAttrs: {
         'curateTurnStart(ctx, config, "prompt" in event ? event.prompt : "")'
   '';
 
-  npmDepsHash = "sha256-zMA38U3LYaEwJSeehIm6UCOYcQzEiXqgu0vv6BpsTtQ=";
+  npmDepsHash = "sha256-/vbxTTo2xg28IMcPXLMK7olFOS2Q7fCXV0uBYG1Bks0=";
   npmFlags = [
     "--ignore-scripts"
     "--omit=peer"
