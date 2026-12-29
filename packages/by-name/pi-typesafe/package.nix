@@ -7,19 +7,19 @@
 }:
 buildNpmPackage (finalAttrs: {
   pname = "pi-typesafe";
-  version = "0.19.1";
+  version = "0.19.2";
 
   src = fetchFromGitHub {
     owner = "DevMortimer";
     repo = "pi-typesafe";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-YPFY27Qlih2E3j4E3CLJmvPmmEj2RDukFgQz5c9pOPg=";
+    hash = "sha256-0m7fU8g1kBLxeF3NbBlkt/E3FGcIod89z9Yj4uFnMbg=";
   };
 
   __structuredAttrs = true;
   strictDeps = true;
 
-  npmDepsHash = "sha256-7uRYtZiHbSlYSmuYMH5KR6hEEG0KO+7gnJpIq1Uku4k=";
+  npmDepsHash = "sha256-w/RJJyxpKPaI3UCMZ8h1fSjSPAz3BA/XfiEHYGcj/74=";
   npmFlags = [ "--ignore-scripts" ];
 
   doCheck = true;
