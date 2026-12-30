@@ -11,13 +11,13 @@
 }:
 buildNpmPackage (finalAttrs: {
   pname = "pi-warden";
-  version = "2.21.14";
+  version = "2.23.0";
 
   src = fetchFromGitHub {
     owner = "DevMortimer";
     repo = "pi-warden";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-UwcCrsYwBCrAx5Tib3hW//jL18P07Q33bRXgDYfPmxM=";
+    hash = "sha256-PyzKl+FEqArliklZm2AKWJbHmwjbOIl3twL/GebJxZs=";
   };
 
   __structuredAttrs = true;
@@ -35,7 +35,7 @@ buildNpmPackage (finalAttrs: {
         'curateTurnStart(ctx, config, "prompt" in event ? event.prompt : "")'
   '';
 
-  npmDepsHash = "sha256-wzwxi1SonSTT90I4R70WR0LlzkwlfrloNiQZrJRROxM=";
+  npmDepsHash = "sha256-Whwal8w+U95EOvC7xI1TLITKtbbp1TtiMnl1r5y4sH4=";
   npmFlags = [
     "--ignore-scripts"
     "--omit=peer"
